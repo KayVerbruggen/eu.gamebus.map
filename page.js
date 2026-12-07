@@ -1,0 +1,267 @@
+// The project map. Everything it shows comes from window.D, which build.py writes from the YAML files.
+// Tabs are questions, not people: new work is a new story, diagram, part or results topic.
+{
+  const D = window.D, P = D.parts, T = D.totals;
+  const $ = (q) => document.querySelector(q);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sum = (c) => c.pass + c.fail + c.skip + c.none;
+  const find = (list, id) => list.find((x) => x.id === id);
+  const date = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${'January February March April May June July August September October November December'.split(' ')[m - 1]} ${y}`; };
+  const keptBy = (x) => `Kept by ${x.owners.map((o) => `@${esc(o.handle)}, ${esc(o.role)}`).join(' and ')}`;
+
+  // ---------------------------------------------------------------- tests
+
+  const KIND = { pass: 'passes', fail: 'fails', skip: 'skipped', none: 'no test yet' };
+  const bar = (c) => `<span class="bar" role="img" aria-label="${c.pass} of ${sum(c)} pass">${Object.keys(KIND).filter((k) => c[k]).map((k) => `<i class="${k}" style="flex:${c[k]}"></i>`).join('')}</span>`;
+  const tested = (s) => `${s.steps.filter((x) => x.test?.kind === 'pass').length} of ${s.steps.length} steps tested`;
+  const proof = (s) => `<span class="dots" aria-hidden="true">${s.steps.map((x) => `<i class="${x.test?.kind || ''}"></i>`).join('')}</span><span>${tested(s)}</span>`;
+  const test = (x) => {
+    const k = x.test?.kind || 'none', word = { pass: 'Test passes', fail: 'Test fails', skip: 'Skipped in the last run', none: 'No test yet' }[k];
+    const icon = `<i class="ic ${{ pass: '', fail: 'bad' }[k] ?? 'no'}">${{ pass: '✓', fail: '!' }[k] || ''}</i>`;
+    return x.test ? `<details class="tst"><summary>${icon}<span>${word}</span></summary><p>${esc(x.test.name)} (${x.test.id})</p></details>` : `<div class="tst none">${icon}${word}</div>`;
+  };
+
+  // ---------------------------------------------------------------- screens
+
+  const shot = (f) => `shots/${f}.webp`;
+  const img = (f, alt) => `<button type="button" class="shot" data-zoom="${f}" data-cap="${esc(alt)}"><img src="${shot(f)}" alt="${esc(alt)}" width="585" height="1266" loading="lazy"></button>`;
+  // A 585 by 640 window on a screen. In a story it has a ring around what the step is about, and a click opens the whole screen.
+  const thumb = (s) => `<span class="crop"><img src="${shot(s.shot)}" alt="" width="585" height="1266" style="top:${-s.top / 6.4}%"></span>`;
+  const crop = (s) => `<button type="button" class="crop" data-zoom="${s.shot}" data-box="${s.box}" data-cap="${esc(s.text)}"><img src="${shot(s.shot)}" alt="${esc(s.text)}" width="585" height="1266" style="top:${-s.top / 6.4}%"><i style="left:${s.box[0] / 5.85}%;width:${s.box[2] / 5.85}%;top:${(s.box[1] - s.top) / 6.4}%;height:${s.box[3] / 6.4}%"></i></button>`;
+  const groupOf = (name) => Object.values(P).find((p) => p.name === name)?.group || 'ext';
+  const talk = ([from, says, to]) => `<div class="talk"><span class="g-${groupOf(from)}">${esc(from)}</span><em>${esc(says)}</em><span class="g-${groupOf(to)}">${esc(to)}</span></div>`;
+  const see = (x) => x.shot ? crop(x) : talk(x.talk);
+
+  // ---------------------------------------------------------------- user stories
+
+  const LANES = ['in', 'use', 'code', 'tgg', 'vault'];
+  const process = (s) => {
+    const n = s.steps.length, top = 4, g = (id) => `g-${P[id].group}`;
+    const lanes = Object.keys(P).filter((id) => s.steps.some((x) => x.does[id])).sort((a, b) => LANES.indexOf(P[a].group) - LANES.indexOf(P[b].group));
+    const cells = lanes.map((id, r) => {
+      let h = `<button type="button" class="lane ${g(id)}" data-part="${id}" style="grid-row:${top + r}"><span>${esc(P[id].name)}</span></button>`;
+      for (let i = 0, j; i < n; i = j) {
+        const does = s.steps[i].does[id];
+        for (j = i + 1; does && j < n && s.steps[j].does[id] === does;) j++;
+        if (does) h += `<div class="cell ${g(id)} ${j - i > 1 ? 'wide' : ''}" style="grid-row:${top + r};grid-column:${i + 2}/${j + 2}">${esc(does)}</div>`;
+      }
+      return h;
+    }).join('');
+    const wires = s.steps.map((x, i) => {
+      const on = lanes.flatMap((id, r) => x.does[id] ? [r] : []);
+      return on.length > 1 ? `<i class="wire" style="grid-column:${i + 2};grid-row:${top + on[0]}/${top + on.at(-1) + 1}"></i>` : '';
+    }).join('');
+    const end = top + lanes.length;
+    return `<div class="bp" style="grid-template-columns:150px repeat(${n},minmax(0,1fr))"><span class="lab" style="grid-row:1/3">${s.steps.some((x) => x.shot) ? 'What people see' : 'Who talks to whom'}</span>
+${s.steps.map((x, i) => `<p class="say" style="grid-row:1;grid-column:${i + 2}"><b>${i + 1}</b>${esc(x.text)}</p><div style="grid-row:2;grid-column:${i + 2}">${see(x)}</div>`).join('')}
+<div class="rule" style="grid-row:3">What happens behind it</div>${wires}${cells}<i class="end" style="grid-row:${end}"></i>
+<span class="lab" style="grid-row:${end + 1}">Is it tested?</span>${s.steps.map((x, i) => `<div style="grid-row:${end + 1};grid-column:${i + 2}">${test(x)}</div>`).join('')}</div>
+<ol class="vs">${s.steps.map((x, i) => `<li><p class="say"><b>${i + 1}</b>${esc(x.text)}</p>${see(x)}${lanes.filter((id) => x.does[id]).map((id) => `<button type="button" class="cell ${g(id)}" data-part="${id}"><b>${esc(P[id].name)}</b><span>${esc(x.does[id])}</span></button>`).join('')}${test(x)}</li>`).join('')}</ol>`;
+  };
+
+  // ---------------------------------------------------------------- diagrams
+
+  const usedBy = (id) => Object.values(P).filter((p) => p.uses.some((u) => u.part === id)).map((p) => p.id);
+  const mermaidText = (d) => {
+    const nodes = d.nodes || {};
+    let links = d.links || [];
+    if (d.auto === 'imports') links = Object.values(P).filter((p) => !d.without?.includes(p.group)).flatMap((p) => p.uses.filter((u) => u.kind === 'imports').map((u) => [p.id, u.part]));
+    const seen = new Set();
+    // Mermaid lays nodes out in the order it meets them, so each is described where a link first names it.
+    const node = (id) => {
+      if (seen.has(id)) return id;
+      seen.add(id);
+      const n = typeof nodes[id] === 'object' && nodes[id] || { line: nodes[id] }, part = P[id], group = n.group || part?.group || 'ext';
+      const label = `"<b>${esc(n.name || part.name)}</b>${n.line ? `<br/>${esc(n.line)}` : ''}"`;
+      return `${id}${group === 'ext' ? `([${label}])` : n.shape === 'store' ? `[(${label})]` : `[${label}]`}:::${group}`;
+    };
+    return `flowchart LR\n${links.map(([a, b, label, style]) => `  ${node(a)} ${{ both: '<-->', planned: '-.->' }[style] || '-->'}${label ? `|"${esc(label)}"|` : ''} ${node(b)}`).join('\n')}`;
+  };
+  let mermaidLoads;
+  const getMermaid = () => mermaidLoads ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'mermaid.min.js'; s.onload = () => ok(window.mermaid); s.onerror = () => { mermaidLoads = null; no(new Error('mermaid.min.js did not load')); }; document.head.append(s); });
+  let drawing = 0;
+  const draw = async (d) => {
+    const box = $('.dia'), me = ++drawing, tint = document.createElement('i');
+    document.body.append(tint);
+    const color = (v) => { tint.style.color = `var(--${v})`; return getComputedStyle(tint).color.replace(/^rgb\((\d+), (\d+), (\d+)\)$/, (_, ...c) => `#${c.slice(0, 3).map((x) => (+x).toString(16).padStart(2, '0')).join('')}`); };
+    const ink = color('ink'), bg = color('bg'), line = color('b-code');
+    const classes = ['in', 'vault', 'use', 'code'].map((k) => `  classDef ${k} fill:${color(`c-${k}`)},stroke:${color(`b-${k}`)},stroke-width:1.5px,color:${ink},rx:10,ry:10`).join('\n');
+    const all = `${mermaidText(d)}\n${classes}\n${classes.split('\n').at(-1).replace('code', 'tgg')}\n  classDef ext fill:${bg},stroke:${line},color:${ink}`;
+    const theme = { fontFamily: '"Instrument Sans",system-ui,sans-serif', fontSize: '16px', primaryTextColor: ink, lineColor: line, edgeLabelBackground: bg, primaryColor: color('c-code'), tertiaryColor: bg };
+    tint.remove();
+    try {
+      const mermaid = await getMermaid();
+      await document.fonts.load('600 16px "Instrument Sans"').catch(() => {});
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'loose', theme: 'base', themeVariables: theme, flowchart: { curve: 'basis', nodeSpacing: 34, rankSpacing: 64, padding: 14, htmlLabels: true, useMaxWidth: true } });
+      const { svg } = await mermaid.render(`mm${me}`, all);
+      if (me !== drawing || !box.isConnected) return;
+      box.innerHTML = svg;
+      box.querySelectorAll('.node').forEach((n) => {
+        const id = n.id.match(/flowchart-(.+)-\d+$/)?.[1];
+        if (d.nodes?.[id]?.opens) n.dataset.opens = d.nodes[id].opens; else if (P[id]) n.dataset.part = id; else { n.classList.add('no'); return; }
+        n.setAttribute('tabindex', '0');
+        n.setAttribute('role', 'button');
+      });
+    } catch (e) { console.error(e); box.innerHTML = '<p class="hint">The diagram could not be drawn. Reload the page to try again.</p>'; }
+  };
+
+  // ---------------------------------------------------------------- results
+
+  // A value in a results file is a number, a number with a star ("173000*"), or words ("not measured").
+  const val = (v) => typeof v === 'number' ? v : /^[\d.]+\*$/.test(v ?? '') ? parseFloat(v) : null;
+  const ms = (v) => v < 1000 ? `${v < 10 ? v : Math.round(v)} ms` : `${(v / 1000).toFixed(v < 19950 ? 1 : 0).replace(/\.0$/, '')} s`;
+  const show = (v, unit) => val(v) === null ? esc(v ?? '–') : (unit === 'ms' ? ms(val(v)) : `${val(v).toLocaleString('en')}${unit === '%' ? '%' : ` ${esc(unit || '')}`}`) + (String(v).endsWith('*') ? '*' : '');
+  // One axis per block: logarithmic for times, because they run from milliseconds to minutes, and from zero for anything else.
+  const scale = (b, values) => {
+    const max = Math.max(...values.map(val).filter((v) => v !== null), b.limit || 0);
+    let at, ticks;
+    if (b.unit === 'ms') {
+      const hi = Math.log10(max * 1.2) - 1;
+      at = (v) => (Math.log10(Math.max(v, 10)) - 1) / hi * 100;
+      ticks = [[10, '10 ms'], [100, '0.1 s'], [1e3, '1 s'], [1e4, '10 s'], [1e5, '100 s'], [1e6, '1,000 s']].filter(([v]) => v <= max * 1.2);
+    } else {
+      const raw = max / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find((k) => k * p >= raw) * p;
+      at = (v) => v / (max * 1.06) * 100;
+      ticks = [0, 1, 2, 3, 4].map((i) => +(i * step).toPrecision(6)).filter((v) => v <= max * 1.06).map((v) => [v, show(v, b.unit)]);
+    }
+    const plot = (a, z) => { const [x, y] = [val(a), val(z)]; return `<div class="plot${x === null && y === null ? ' nil' : ''}" aria-hidden="true">${x !== null && y !== null ? `<u style="left:${Math.min(at(x), at(y))}%;width:${Math.abs(at(x) - at(y))}%"></u>` : ''}${x !== null ? `<i class="mk" style="left:${at(x)}%"></i>` : ''}${y !== null ? `<i class="mk b" style="left:${at(y)}%"></i>` : ''}</div>`; };
+    return { plot, style: b.limit ? `--one:${at(b.limit)}%` : '--one:100%;--mark:none', axis: `<div class="ax">${ticks.map(([v, n]) => `<span style="left:${at(v)}%">${v === b.limit ? `<b>${n}</b>` : n}</span>`).join('')}</div>` };
+  };
+  const pick = {}; // which view of a compare block and which case of a steps block is on, per block
+  const switcher = (cls, key, names, on) => names.length < 2 ? '' : `<div class="${cls}">${names.map((n, i) => `<button type="button" data-pick="${key}" data-i="${i}" aria-current="${i === on}">${esc(n)}</button>`).join('')}</div>`;
+  const head = (b, line) => `${b.title ? `<h2>${esc(b.title)}</h2>` : ''}${line ? `<p class="lead">${esc(line)}</p>` : ''}`;
+  const foot = (x) => x.foot ? `<p class="hint">${esc(x.foot)}</p>` : '';
+  const BLOCK = {
+    compare: (b, key) => {
+      const i = pick[key] || 0, v = b.views[i], s = scale(b, b.views.flatMap((w) => w.groups.flatMap((g) => g.rows.flatMap((r) => [r.a, r.b]))));
+      return `${head(b)}${switcher('seg', key, b.views.map((w) => w.name), i)}${v.line ? `<p class="lead">${esc(v.line)}</p>` : ''}
+<div class="spd" style="${s.style}"><div class="h"><span></span>${s.axis}<span>${v.a ? `<i class="mk"></i>${esc(v.a)}` : ''}</span><span><i class="mk b"></i>${esc(v.b)}</span></div>
+${v.groups.map((g) => `${g.name ? `<div class="g"><span>${esc(g.name)}</span></div>` : ''}${g.rows.map((r) => `<div class="r"><span class="n">${esc(r.name)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</span>${s.plot(r.a, r.b)}<span class="v">${v.a ? show(r.a, b.unit) : ''}</span><span class="v now">${show(r.b, b.unit)}</span></div>`).join('')}`).join('')}</div>${foot(v)}`;
+    },
+    steps: (b, key) => {
+      const c = pick[key] || 0, s = scale(b, b.rows.flatMap((r) => r.values));
+      return `${head(b, b.line)}${switcher('pills in', key, b.cases, c)}
+<div class="lad" style="${s.style}"><div class="h"><span>Step</span><span>Change</span>${s.axis}<span></span><span>Downside</span><span>${esc(b.option_head || '')}</span></div>
+${b.rows.map((r) => `<details class="${r.line_above ? 'brk' : ''}"><summary class="row"><span class="id">${esc(r.id)}</span><span>${esc(r.change)}</span>${s.plot(null, r.values[c])}<span class="v ${val(r.values[c]) === null ? 'no' : ''}">${show(r.values[c], b.unit)}</span><span class="d">${r.downside ? `<span class="k">Downside: </span>${esc(r.downside)}` : ''}</span><span class="d">${r.option ? `<span class="k">Left out: </span>${esc(r.option)}<small>${r.against ? ` Against ${esc(r.against)}` : ''}</small>` : ''}</span></summary><p>${esc(r.why)}</p></details>`).join('')}</div>${foot(b)}`;
+    },
+    table: (b) => {
+      const t = `<div class="scroll"><table class="tbl"><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      return b.fold ? `<details class="fold"><summary>${esc(b.title)}</summary>${b.line ? `<p class="lead">${esc(b.line)}</p>` : ''}${t}${foot(b)}</details>` : `${head(b, b.line)}${t}${foot(b)}`;
+    },
+    numbers: (b) => `${head(b, b.line)}<div class="three">${b.items.map(([n, what]) => `<div><b>${esc(n)}</b><p>${esc(what)}</p></div>`).join('')}</div>${foot(b)}`,
+    figure: (b) => `${head(b, b.line)}<figure><img src="figures/${esc(b.file)}" alt="${esc(b.alt)}" loading="lazy">${b.caption ? `<figcaption class="hint">${esc(b.caption)}</figcaption>` : ''}</figure>`,
+  };
+
+  // ---------------------------------------------------------------- tabs
+
+  const TABS = [['overview', 'Overview'], ['stories', 'User stories'], ['arch', 'Architecture'], ['tests', 'Tests'], ['results', 'Results'], ['about', 'Glossary and risks']];
+  const LISTS = { stories: D.stories, arch: D.diagrams, results: D.results };
+  let tab = 'overview';
+  const at = { stories: D.stories[0].id, arch: D.diagrams[0].id, results: D.results[0].id };
+  const here = () => `#${tab}${at[tab] ? `/${at[tab]}` : ''}`;
+  const choose = (cls, kind) => `<div class="${cls}">${LISTS[kind].map((x) => `<a href="#${kind}/${x.id}" aria-current="${x.id === at[kind]}">${esc(x.title)}</a>`).join('')}</div>`;
+  const VIEW = {
+    overview: () => `<h1>${T.pass} of ${T.tests} scenarios pass, and ${T.fail || 'none'} fail</h1><p class="lead">Each person keeps their data in their own vault. Apps, studies and hospitals ask before they read it.</p>
+<div class="big">${bar(T)}<div class="key">${[['pass', 'pass'], ['skip', 'skipped in the last run'], ['none', 'have no test yet'], ['fail', 'fail']].map(([k, n]) => `<div><i class="k-${k}"></i><b>${T[k]}</b><span>${n}</span></div>`).join('')}</div></div>
+<section class="sec"><h2>What people can do with it</h2><div class="row7">${D.stories.map((s) => { const x = s.steps[s.cover]; return `<a href="#stories/${s.id}">${x.shot ? thumb(x) : '<span class="crop nopic">Two systems talk, no screen</span>'}<b>${esc(s.title)}</b><small>${tested(s)}</small></a>`; }).join('')}</div></section>
+<p class="hint end">Test results of ${date(D.run)}. Page built on ${date(D.built)}.</p>`,
+    stories: () => {
+      const s = find(D.stories, at.stories), next = D.stories[(D.stories.indexOf(s) + 1) % D.stories.length];
+      return `${choose('pills', 'stories')}<div class="hd"><div><h1>${esc(s.title)}</h1><p class="lead">${esc(s.line)}</p></div><div class="proof">${proof(s)}</div></div>${process(s)}<p class="next"><span class="hint">${keptBy(s)}</span><a class="plink" href="#stories/${next.id}">Next: ${esc(next.title)}</a></p>`;
+    },
+    arch: () => { const d = find(D.diagrams, at.arch); return `<h1>${esc(d.title)}</h1><p class="lead">${esc(d.line)}</p>${choose('seg', 'arch')}<div class="dia"></div><p class="hint">Click a part to see what it does, its screens and its tests. ${keptBy(d)}.</p>`; },
+    tests: () => {
+      const all = Object.values(P), ps = all.filter((p) => sum(p.counts)).sort((a, b) => sum(b.counts) - sum(a.counts)), own = all.filter((p) => !sum(p.counts) && p.tests), max = sum(ps[0].counts);
+      return `<h1>Tests per part</h1><p class="lead">A scenario is one sentence about what a person can do. Its test runs it against the demo.</p>
+<table><thead><tr><th>Part</th><th></th><th>Pass</th></tr></thead><tbody>${ps.map((p) => `<tr data-part="${p.id}"><td><button type="button" class="plink" data-part="${p.id}">${esc(p.name)}</button></td><td><div style="width:${sum(p.counts) / max * 100}%">${bar(p.counts)}</div></td><td>${p.counts.pass} of ${sum(p.counts)}</td></tr>`).join('')}</tbody></table>
+${own.length ? `<section class="sec"><h2>Parts with tests of their own</h2><p class="lead">These have no scenarios yet, so they are not in the numbers above.</p><dl class="defs">${own.map((p) => `<dt><button type="button" class="plink" data-part="${p.id}">${esc(p.name)}</button></dt><dd>${esc(p.tests)}</dd>`).join('')}</dl></section>` : ''}`;
+    },
+    results: () => {
+      const r = find(D.results, at.results);
+      return `${D.results.length > 1 ? choose('pills', 'results') : ''}<h1>${esc(r.headline)}</h1><p class="lead">${esc(r.line)}</p>
+${r.blocks.map((b, i) => `<section class="${b.fold ? 'cost' : 'sec'}">${BLOCK[b.type](b, `${r.id}/${i}`)}</section>`).join('')}
+<p class="hint end">${r.note ? `${esc(r.note)} ` : ''}Measured ${esc(r.measured)}. Source: ${esc(r.source)}. ${keptBy(r)}.</p>`;
+    },
+    about: () => `<h1>Risks</h1><dl class="defs">${D.risks.map((r) => `<dt>${esc(r.title)}</dt><dd>${esc(r.text)}</dd>`).join('')}</dl><section class="sec"><h2>Glossary</h2><dl class="defs">${Object.entries(D.words).map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></section>`,
+  };
+
+  // ---------------------------------------------------------------- the panel of one part
+
+  const main = $('main'), panel = $('.panel'), lb = $('#lb');
+  const link = (id) => `<button type="button" class="plink" data-part="${id}">${esc(P[id].name)}</button>`;
+  const list = (title, items) => items.length ? `<h3>${title}</h3><div class="ls">${items.join('')}</div>` : '';
+  const scenarios = (p) => p.stories.map((s) => `<details class="sc"><summary><span>${esc(s.title)}</span><b>${s.counts.pass}/${sum(s.counts)}</b></summary><ul>${s.tests.map(([n, k]) => `<li class="${k}"><span>${esc(n)}</span><em>${KIND[k]}</em></li>`).join('')}</ul></details>`).join('');
+  const dev = (p) => `<dl class="dev">${[
+    ['Code', `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.repo)}</a>${p.folders.length ? ` in ${p.folders.map((f) => `<code>${esc(f)}</code>`).join(', ')}` : ''}`],
+    ['Packages', p.packages?.map((x) => `<code>${esc(x)}</code>`).join(', ')], ['Runs as', esc(p.runs)], ['Start it', esc(p.start)], ['Test it', esc(p.tests)],
+    ['Depends on', p.uses.map((u) => `${esc(P[u.part].name)}: ${esc(u.how)}`).join('<br>')], ['Next', esc(p.next)],
+  ].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  const close = () => { if (panel.hidden) return; panel.hidden = true; history.replaceState(null, '', here()); };
+  const open = (id) => {
+    const p = P[id], n = sum(p.counts);
+    panel.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${esc(p.name)}</h2><p class="what">${esc(p.what)}</p><p class="hint">${keptBy(p)}</p>
+<div class="t">${n ? `${bar(p.counts)}${p.counts.pass} of ${n} scenarios pass` : 'Own tests only, no scenarios'}</div>${p.shots.length ? `<div class="pics">${p.shots.map((f) => img(f, p.name)).join('')}</div>` : ''}
+${list('Seen in these user stories', D.stories.filter((s) => s.steps.some((x) => x.does[id])).map((s) => `<a class="plink" href="#stories/${s.id}">${esc(s.title)}</a>`))}${list('Uses', p.uses.map((u) => link(u.part)))}${list('Used by', usedBy(id).map(link))}
+${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)}</details>` : ''}<details class="fold"><summary>For developers</summary>${dev(p)}</details>`;
+    panel.hidden = false;
+    panel.scrollTop = 0;
+    panel.querySelector('.x').focus({ preventScroll: true });
+    history.replaceState(null, '', `#part/${id}`);
+  };
+
+  // ---------------------------------------------------------------- moving around
+
+  const render = () => {
+    main.innerHTML = VIEW[tab]();
+    document.querySelectorAll('nav a').forEach((a) => a.setAttribute('aria-current', a.hash === `#${tab}` ? 'page' : 'false'));
+    if (tab === 'arch') draw(find(D.diagrams, at.arch));
+    // On a phone these rows scroll sideways, so bring what is on into view.
+    for (const on of [$('nav a[aria-current=page]'), main.querySelector(':is(.pills,.seg) a[aria-current=true]')]) if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16;
+  };
+  // #stories/ask, #arch/vault, #results/vault-speed and #part/gamebus all work as links.
+  const route = () => {
+    let [a, b] = location.hash.slice(1).split('/');
+    if (a === 'speed') [a, b] = ['results', 'vault-speed']; // links from before the tab was renamed
+    const part = a === 'part' && P[b] ? b : null;
+    if (part) a = 'arch';
+    if (TABS.some(([k]) => k === a)) tab = a;
+    if (!part && LISTS[a] && find(LISTS[a], b)) at[a] = b;
+    panel.hidden = lb.hidden = true;
+    render();
+    scrollTo(0, 0);
+    if (part) open(part);
+  };
+  const act = (e) => {
+    const t = e.target.closest('[data-zoom],[data-opens],[data-part],[data-pick],.x');
+    if (!t) { if (!e.target.closest('.panel')) close(); return; }
+    const d = t.dataset;
+    if (d.zoom) {
+      const box = d.box?.split(',').map(Number), ring = lb.querySelector('i'), im = lb.querySelector('img');
+      im.src = shot(d.zoom);
+      im.alt = lb.querySelector('p').textContent = d.cap;
+      ring.hidden = !box;
+      if (box) ring.style.cssText = `left:${box[0] / 5.85}%;width:${box[2] / 5.85}%;top:${box[1] / 12.66}%;height:${box[3] / 12.66}%`;
+      lb.hidden = false;
+    } else if (d.opens) location.hash = `#arch/${d.opens}`;
+    else if (d.part) open(d.part);
+    else if (d.pick) {
+      const y = scrollY, x = t.parentElement.scrollLeft;
+      pick[d.pick] = +d.i;
+      render();
+      const again = main.querySelector(`[data-pick="${d.pick}"][data-i="${d.i}"]`);
+      again.parentElement.scrollLeft = x;
+      again.focus({ preventScroll: true });
+      scrollTo(0, y);
+    } else close();
+  };
+  $('nav').innerHTML = TABS.map(([k, n]) => `<a href="#${k}">${n}</a>`).join('');
+  document.addEventListener('click', act);
+  lb.addEventListener('click', (e) => { lb.hidden = true; e.stopPropagation(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (lb.hidden) close(); else lb.hidden = true; }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.node')) { e.preventDefault(); act(e); }
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (tab === 'arch') draw(find(D.diagrams, at.arch)); });
+  addEventListener('hashchange', route);
+  route();
+}
