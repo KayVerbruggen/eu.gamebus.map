@@ -15,9 +15,10 @@
   const bar = (c) => `<span class="bar" role="img" aria-label="${c.pass} of ${sum(c)} pass">${Object.keys(KIND).filter((k) => c[k]).map((k) => `<i class="${k}" style="flex:${c[k]}"></i>`).join('')}</span>`;
   const tested = (s) => `${s.steps.filter((x) => x.test?.kind === 'pass').length} of ${s.steps.length} steps tested`;
   const proof = (s) => `<span class="dots" aria-hidden="true">${s.steps.map((x) => `<i class="${x.test?.kind || ''}"></i>`).join('')}</span><span>${tested(s)}</span>`;
+  const TESTED = { pass: 'Test passes', fail: 'Test fails', skip: 'Skipped in the last run', none: 'No test yet' };
+  const mark = (k) => `<i class="ic ${{ pass: '', fail: 'bad' }[k] ?? 'no'}">${{ pass: '✓', fail: '!' }[k] || ''}</i>`;
   const test = (x) => {
-    const k = x.test?.kind || 'none', word = { pass: 'Test passes', fail: 'Test fails', skip: 'Skipped in the last run', none: 'No test yet' }[k];
-    const icon = `<i class="ic ${{ pass: '', fail: 'bad' }[k] ?? 'no'}">${{ pass: '✓', fail: '!' }[k] || ''}</i>`;
+    const k = x.test?.kind || 'none', word = TESTED[k], icon = mark(k);
     return x.test ? `<details class="tst"><summary>${icon}<span>${word}</span></summary><p>${esc(x.test.name)} (${x.test.id})</p></details>` : `<div class="tst none">${icon}${word}</div>`;
   };
 
@@ -152,10 +153,39 @@ ${b.rows.map((r) => `<details class="${r.line_above ? 'brk' : ''}"><summary clas
     figure: (b) => `${head(b, b.line)}<figure><img src="figures/${esc(b.file)}" alt="${esc(b.alt)}" loading="lazy">${b.caption ? `<figcaption class="hint">${esc(b.caption)}</figcaption>` : ''}</figure>`,
   };
 
+  // ---------------------------------------------------------------- progress
+
+  const STATE = { done: 'Done', doing: 'In progress', planned: 'Planned' };
+  const tally = (rows) => { const all = rows.flatMap((r) => r.goals); return Object.fromEntries(Object.keys(STATE).map((k) => [k, all.filter((o) => o.state === k).length])); };
+  const goal = (o) => {
+    const broken = o.state === 'done' && o.tests.some((x) => x.kind === 'fail');
+    const more = [o.note && `<p>${esc(o.note)}</p>`, o.left && `<p><b>Left to do.</b> ${esc(o.left)}</p>`, o.tests.length && `<ul class="ts">${o.tests.map((x) => `<li>${mark(x.kind)}<span>${esc(x.name)} <small>${TESTED[x.kind]}</small></span></li>`).join('')}</ul>`,
+      o.links.length && `<p class="ls">${o.links.map(([to, name]) => `<a class="plink" href="${esc(to)}"${to[0] === '#' ? '' : ' target="_blank" rel="noopener"'}>${esc(name)}</a>`).join('')}</p>`].filter(Boolean).join('');
+    const tags = [broken && '<em class="bad">A test behind this fails</em>', o.by && `<em>Aim: ${esc(o.by)}</em>`, o.needs && `<em class="wait">Needs ${esc(o.needs)}</em>`].filter(Boolean).join('');
+    const face = `<i class="st ${o.state}"></i><span>${esc(o.text).replace(/ (\S+)$/, more ? ' <u>$1</u>' : ' $1')}${tags}</span>`;
+    return more ? `<details class="oc"><summary>${face}</summary><div>${more}</div></details>` : `<div class="oc"><div class="flat">${face}</div></div>`;
+  };
+  const board = (list) => `<div class="pg"><div class="h"><span></span>${Object.entries(STATE).map(([k, n]) => `<span><i class="st ${k}"></i>${n}</span>`).join('')}</div>
+${list.map((g) => `<section id="progress-${g.id}"><header><h3>${esc(g.title)}</h3><p>${esc(g.line)}</p><small>${g.section ? `Section ${esc(g.section)}. ` : ''}${g.lead ? `Led by ${esc(g.lead)}` : `Led by ${g.owners.map((o) => `@${esc(o.handle)}`).join(' and ')}`}</small></header>
+${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.state === k); return `<div class="col${has.length ? '' : ' nil'}"><h4>${n}</h4>${has.map(goal).join('')}</div>`; }).join('')}</section>`).join('')}</div>`;
+
+  // What changed between a saved version and now. Goals are the same when their id is, whatever the words or the row.
+  const since = (before) => {
+    const flat = (rows) => new Map(rows.flatMap((r) => r.goals.map((o) => [o.id, o]))), was = flat(before), is = flat(D.progress), now = [...is.values()], had = (o) => was.get(o.id)?.state;
+    const names = (list) => list.map((x) => x.text || x.title);
+    const groups = [
+      ['Finished', names(now.filter((o) => had(o) && had(o) !== 'done' && o.state === 'done'))], ['Started', names(now.filter((o) => had(o) === 'planned' && o.state === 'doing'))],
+      ['No longer done', names(now.filter((o) => had(o) === 'done' && o.state !== 'done'))], ['Put on hold', names(now.filter((o) => had(o) === 'doing' && o.state === 'planned'))],
+      ['Taken into the plan', names(D.progress.filter((r) => r.section && before.some((b) => b.id === r.id && !b.section)))],
+      ['New', now.filter((o) => !had(o)).map((o) => `${o.text} (${STATE[o.state].toLowerCase()})`)], ['Dropped', names([...was.values()].filter((o) => !is.has(o.id)))],
+    ].filter(([, list]) => list.length);
+    return `<section class="sec since"><h2>What changed since</h2>${groups.length ? `<dl class="defs">${groups.map(([name, list]) => `<dt>${name}</dt><dd><ul>${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></dd>`).join('')}</dl>` : '<p class="lead">Nothing yet.</p>'}</section>`;
+  };
+
   // ---------------------------------------------------------------- tabs
 
-  const TABS = [['overview', 'Overview'], ['stories', 'User stories'], ['arch', 'Architecture'], ['tests', 'Tests'], ['results', 'Results'], ['about', 'Glossary and risks']];
-  const LISTS = { stories: D.stories, arch: D.diagrams, results: D.results };
+  const TABS = [['overview', 'Overview'], ['progress', 'Progress'], ['stories', 'User stories'], ['arch', 'Architecture'], ['tests', 'Tests'], ['results', 'Results'], ['about', 'Glossary and risks']];
+  const LISTS = { progress: D.saved, stories: D.stories, arch: D.diagrams, results: D.results };
   let tab = 'overview';
   const at = { stories: D.stories[0].id, arch: D.diagrams[0].id, results: D.results[0].id };
   const here = () => `#${tab}${at[tab] ? `/${at[tab]}` : ''}`;
@@ -165,6 +195,15 @@ ${b.rows.map((r) => `<details class="${r.line_above ? 'brk' : ''}"><summary clas
 <div class="big">${bar(T)}<div class="key">${[['pass', 'pass'], ['skip', 'skipped in the last run'], ['none', 'have no test yet'], ['fail', 'fail']].map(([k, n]) => `<div><i class="k-${k}"></i><b>${T[k]}</b><span>${n}</span></div>`).join('')}</div></div>
 <section class="sec"><h2>What people can do with it</h2><div class="row7">${D.stories.map((s) => { const x = s.steps[s.cover]; return `<a href="#stories/${s.id}">${x.shot ? thumb(x) : '<span class="crop nopic">Two systems talk, no screen</span>'}<b>${esc(s.title)}</b><small>${tested(s)}</small></a>`; }).join('')}</div></section>
 <p class="hint end">Test results of ${date(D.run)}. Page built on ${date(D.built)}.</p>`,
+    progress: () => {
+      const old = find(D.saved, at.progress), list = (old || D).progress;
+      const plan = list.filter((g) => g.section), extra = list.filter((g) => !g.section), n = tally(plan), all = n.done + n.doing + n.planned, more = tally(extra);
+      const versions = D.saved.length ? `<div class="pills"><a href="#progress" aria-current="${!old}">Now</a>${D.saved.map((v) => `<a href="#progress/${v.id}" aria-current="${v === old}">${date(v.id)}</a>`).join('')}</div>` : '';
+      return `${versions}<h1>${n.done} of ${all} goals in the programme plan ${old ? 'were' : 'are'} done${old ? ` on ${date(old.id)}` : ''}</h1><p class="lead">${old ? `${esc(old.why)}. ` : ''}Each row is one part of the ${esc((old || D).plan)}. Click a goal to see the proof, or what ${old ? 'was' : 'is'} left.</p>
+<div class="big"><span class="bar" role="img" aria-label="${n.done} done, ${n.doing} in progress, ${n.planned} planned">${Object.keys(STATE).filter((k) => n[k]).map((k) => `<i class="${k}" style="flex:${n[k]}"></i>`).join('')}</span><div class="key">${Object.entries(STATE).map(([k, name]) => `<div><i class="k-${k}"></i><b>${n[k]}</b><span>${name.toLowerCase()}</span></div>`).join('')}</div></div>
+${old ? since(old.progress) : ''}${board(plan)}${extra.length ? `<section class="sec"><h2>Beyond the plan</h2><p class="lead">Work the plan ${old ? 'did' : 'does'} not ask for, or not yet. ${more.done} of ${more.done + more.doing + more.planned} goals ${old ? 'were' : 'are'} done. They do not count in the number above.</p>${board(extra)}</section>` : ''}
+<p class="hint end">Done means it works on the main version, with a test, a measurement or a document as proof. Page built on ${date(D.built)}.</p>`;
+    },
     stories: () => {
       const s = find(D.stories, at.stories), next = D.stories[(D.stories.indexOf(s) + 1) % D.stories.length];
       return `${choose('pills', 'stories')}<div class="hd"><div><h1>${esc(s.title)}</h1><p class="lead">${esc(s.line)}</p></div><div class="proof">${proof(s)}</div></div>${process(s)}<p class="next"><span class="hint">${keptBy(s)}</span><a class="plink" href="#stories/${next.id}">Next: ${esc(next.title)}</a></p>`;
@@ -225,6 +264,7 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
     const part = a === 'part' && P[b] ? b : null;
     if (part) a = 'arch';
     if (TABS.some(([k]) => k === a)) tab = a;
+    if (a === 'progress') at.progress = null; // without a day it shows now
     if (!part && LISTS[a] && find(LISTS[a], b)) at[a] = b;
     panel.hidden = lb.hidden = true;
     render();

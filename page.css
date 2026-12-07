@@ -1,5 +1,5 @@
 @font-face{font-family:"Instrument Sans";src:url(instrument-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#131416);--ink:light-dark(#111214,#f1f1f3);--dim:light-dark(#5b5e66,#a5a8b1);--line:light-dark(#e2e3e7,#303238);--soft:light-dark(#f4f4f6,#1d1f23);--pass:light-dark(#0f8a5f,#35b987);--fail:#d5382c;--skip:light-dark(#9ba0ab,#767b87);--none:light-dark(#dcdee3,#3a3d45);--c-in:light-dark(#e3f1fc,#15324a);--b-in:light-dark(#2a7ab8,#6fb3e8);--c-vault:light-dark(#fff3c9,#3d3413);--b-vault:light-dark(#b48a00,#e0bf4a);--c-use:light-dark(#e0f5ea,#173a2c);--b-use:light-dark(#1c8a5c,#5cc596);--c-code:light-dark(#f1f1f4,#26282e);--b-code:light-dark(#7d828d,#8b909c);--look:#f26a1b;}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131416);--ink:light-dark(#111214,#f1f1f3);--dim:light-dark(#5b5e66,#a5a8b1);--line:light-dark(#e2e3e7,#303238);--soft:light-dark(#f4f4f6,#1d1f23);--pass:light-dark(#0f8a5f,#35b987);--fail:#d5382c;--skip:light-dark(#9ba0ab,#767b87);--none:light-dark(#dcdee3,#3a3d45);--c-in:light-dark(#e3f1fc,#15324a);--b-in:light-dark(#2a7ab8,#6fb3e8);--c-vault:light-dark(#fff3c9,#3d3413);--b-vault:light-dark(#b48a00,#e0bf4a);--c-use:light-dark(#e0f5ea,#173a2c);--b-use:light-dark(#1c8a5c,#5cc596);--c-code:light-dark(#f1f1f4,#26282e);--b-code:light-dark(#7d828d,#8b909c);--look:#f26a1b;--doing:light-dark(#2a7ab8,#6fb3e8);--wait:light-dark(#9a5b00,#e5a94f);}
 *{box-sizing:border-box;min-width:0}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
 h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0;padding:0}
@@ -144,3 +144,18 @@ td .bar{height:14px}tr:hover td{background:var(--soft)}tbody tr{cursor:pointer}
 .tbl :is(td,th){text-align:left;vertical-align:top;padding-right:20px;width:auto;font-size:inherit}.tbl :is(td,th):first-child{width:26%}.tbl tbody tr{cursor:default}.tbl :is(td,th):last-child{text-align:left;width:auto;padding-right:0;font-size:inherit}
 .fold .scroll{padding-bottom:16px}.fold table{margin-top:0}
 @media(max-width:600px){.tbl{font-size:15px}.tbl :is(td,th){padding-right:12px}.tbl :is(td,th):first-child{width:30%}}
+.bar .done,.k-done{background:var(--pass)}.bar .doing,.k-doing{background:var(--doing)}.bar .planned,.k-planned{background:var(--none)}
+.pg{margin-top:48px}.sec .pg{margin-top:24px}
+.pg .h,.pg section{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1.15fr));gap:0 28px}
+.pg .h{position:sticky;top:57px;background:var(--bg);z-index:3;padding-block:10px;font-weight:600;border-bottom:1px solid var(--ink)}
+.pg .h span{display:flex;gap:10px;align-items:center}
+.pg section{border-bottom:1px solid var(--line);padding-block:20px}
+.pg header p{color:var(--dim);margin-top:4px;font-size:15px;line-height:1.4}.pg header small{display:block;color:var(--dim);font-size:14px;margin-top:8px}
+.pg h3{font-size:18px;line-height:1.25;font-weight:600}.pg h4{display:none}
+.st{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--skip)}.st.done{background:var(--pass);border-color:var(--pass)}.st.doing{border-color:var(--doing);background:linear-gradient(90deg,var(--doing) 50%,transparent 50%)}
+.oc+.oc{margin-top:4px}.oc summary,.oc .flat{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;line-height:1.35;padding-block:5px}.oc .st{margin-top:4px}
+.oc summary:hover span{text-decoration:underline;text-decoration-color:var(--skip);text-underline-offset:3px}.oc u{text-decoration:inherit;white-space:nowrap}.oc u::after{content:"\a0+";color:var(--dim)}.oc[open] u::after{content:"\a0–"}
+.oc em{display:block;font-style:normal;font-size:14px;color:var(--dim);margin-top:2px}.oc em.bad{color:var(--fail)}.oc em.wait{color:var(--wait)}
+.oc>div:not(.flat){padding:2px 0 12px 24px;font-size:15px;line-height:1.4;display:grid;gap:8px}.oc p{color:var(--dim)}.oc p b{color:var(--ink);font-weight:600}.oc .ls{display:flex;gap:4px 14px;flex-wrap:wrap}.oc .ts{display:grid;gap:6px}.ts li{display:flex;gap:8px}.ts small{color:var(--dim);font-size:14px;white-space:nowrap}
+@media(max-width:900px){.pg .h{display:none}.pg{border-top:1px solid var(--ink)}.pg section{grid-template-columns:minmax(0,1fr);gap:16px}.pg .nil{display:none}.pg h4{display:block;font-size:14px;font-weight:600;color:var(--dim);margin-bottom:2px}}
+.since{margin-top:48px}.since .defs{max-width:none}.since dd{color:var(--ink)}.since li+li{margin-top:4px}
