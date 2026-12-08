@@ -161,9 +161,12 @@ td .bar{height:14px}tr:hover td{background:var(--soft)}tbody tr{cursor:pointer}
 .pg header p{color:var(--dim);margin-top:4px;font-size:15px;line-height:1.4}.pg header small{display:block;color:var(--dim);font-size:14px;margin-top:8px}
 .pg h3{font-size:18px;line-height:1.25;font-weight:600}.pg h4{display:none}
 .st{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--skip)}.st.done{background:var(--pass);border-color:var(--pass)}.st.doing{border-color:var(--doing);background:linear-gradient(90deg,var(--doing) 50%,transparent 50%)}
-.oc+.oc{margin-top:4px}.oc summary,.oc .flat{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;line-height:1.35;padding-block:5px}.oc .st{margin-top:4px}
+.oc+.oc{margin-top:4px}.oc summary{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;line-height:1.35;padding-block:5px}.oc .st{margin-top:4px}
 .oc summary:hover span{text-decoration:underline;text-decoration-color:var(--skip);text-underline-offset:3px}.oc u{text-decoration:inherit;white-space:nowrap}.oc u::after{content:"\a0+";color:var(--dim)}.oc[open] u::after{content:"\a0–"}
+.oc summary b{display:block;font-weight:600}
 .oc em{display:block;font-style:normal;font-size:14px;color:var(--dim);margin-top:2px}.oc em.bad{color:var(--fail)}.oc em.wait{color:var(--wait)}
-.oc>div:not(.flat){padding:2px 0 12px 24px;font-size:15px;line-height:1.4;display:grid;gap:8px}.oc p{color:var(--dim)}.oc p b{color:var(--ink);font-weight:600}.oc .ls{display:flex;gap:4px 14px;flex-wrap:wrap}.oc .ts{display:grid;gap:6px}.ts li{display:flex;gap:8px}.ts small{color:var(--dim);font-size:14px;white-space:nowrap}
-@media(max-width:900px){.pg .h{display:none}.pg{border-top:1px solid var(--ink)}.pg section{grid-template-columns:minmax(0,1fr);gap:16px}.pg .nil{display:none}.pg h4{display:block;font-size:14px;font-weight:600;color:var(--dim);margin-bottom:2px}}
+.oc>div{padding:2px 0 12px 24px;font-size:15px;line-height:1.4;display:grid;gap:8px}.oc p{color:var(--dim)}.oc p b{display:block;color:var(--ink);font-weight:600}.oc p+:is(dl,ul){margin-top:-6px}.oc .ls{display:flex;gap:4px 14px;flex-wrap:wrap}.oc .ts{display:grid;gap:6px}.ts li{display:flex;gap:8px}.ts small{color:var(--dim);font-size:14px;white-space:nowrap}
+.rq{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px}.rq dt{font-weight:600;white-space:nowrap}.rq dd{color:var(--dim)}.rq dd b{display:block;color:var(--ink);font-weight:600}.rq small{font-size:14px;white-space:nowrap;color:var(--ink)}
+.means{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}.means p{grid-column:2;color:var(--dim);font-size:15px;line-height:1.4;margin-top:4px}.by{margin-top:24px}
+@media(max-width:900px){.means{grid-template-columns:minmax(0,1fr)}.pg .h{display:none}.pg{border-top:1px solid var(--ink)}.pg section{grid-template-columns:minmax(0,1fr);gap:16px}.pg .nil{display:none}.pg h4{display:block;font-size:14px;font-weight:600;color:var(--dim);margin-bottom:2px}}
 .since{margin-top:48px}.since .defs{max-width:none}.since dd{color:var(--ink)}.since li+li{margin-top:4px}

@@ -1,5 +1,5 @@
 // The project map. Everything it shows comes from window.D, which build.py writes from the YAML files.
-// Tabs are questions, not people: new work is a new story, diagram, part or results topic.
+// Tabs are questions, not people: new work is a new story, diagram, part or speed topic.
 {
   const D = window.D, P = D.parts, T = D.totals;
   const $ = (q) => document.querySelector(q);
@@ -86,7 +86,9 @@ ${s.steps.map((x, i) => `<p class="say" style="grid-row:1;grid-column:${i + 2}">
       const label = `"<b>${esc(n.name || part.name)}</b>${n.line ? `<br/>${esc(n.line)}` : ''}"`;
       return `${id}${group === 'ext' ? `([${label}])` : n.shape === 'store' ? `[(${label})]` : `[${label}]`}:::${group}`;
     };
-    return `flowchart LR\n${links.map(([a, b, label, style]) => `  ${node(a)} ${{ both: '<-->', planned: '-.->', 'planned both': '<-.->' }[style] || '-->'}${label ? `|"${esc(label)}"|` : ''} ${node(b)}`).join('\n')}`;
+    // A frame drawn around some of the nodes, such as what runs inside the vault.
+    const frame = d.frame ? `\n  subgraph frame ["<b>${esc(d.frame.name)}</b>"]\n${d.frame.nodes.map((id) => `    ${id}\n`).join('')}  end` : '';
+    return `flowchart LR\n${links.map(([a, b, label, style]) => `  ${node(a)} ${{ both: '<-->', planned: '-.->', 'planned both': '<-.->' }[style] || '-->'}${label ? `|"${esc(label)}"|` : ''} ${node(b)}`).join('\n')}${frame}`;
   };
   let mermaidLoads;
   const getMermaid = () => mermaidLoads ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'mermaid.min.js'; s.onload = () => ok(window.mermaid); s.onerror = () => { mermaidLoads = null; no(new Error('mermaid.min.js did not load')); }; document.head.append(s); });
@@ -98,7 +100,7 @@ ${s.steps.map((x, i) => `<p class="say" style="grid-row:1;grid-column:${i + 2}">
     const ink = color('ink'), bg = color('bg'), line = color('b-code');
     const classes = D.groups.map(({ id: k }) => `  classDef ${k} fill:${color(`c-${k}`)},stroke:${color(`b-${k}`)},stroke-width:1.5px,color:${ink},rx:10,ry:10`).join('\n');
     const all = `${mermaidText(d)}\n${classes}\n  classDef ext fill:${bg},stroke:${line},color:${ink}`;
-    const theme = { fontFamily: '"Instrument Sans",system-ui,sans-serif', fontSize: '16px', primaryTextColor: ink, lineColor: line, edgeLabelBackground: bg, primaryColor: color('c-code'), tertiaryColor: bg };
+    const theme = { fontFamily: '"Instrument Sans",system-ui,sans-serif', fontSize: '16px', primaryTextColor: ink, lineColor: line, edgeLabelBackground: bg, primaryColor: color('c-code'), tertiaryColor: bg, clusterBkg: bg, clusterBorder: color('b-vault') };
     tint.remove();
     try {
       const mermaid = await getMermaid();
@@ -116,9 +118,9 @@ ${s.steps.map((x, i) => `<p class="say" style="grid-row:1;grid-column:${i + 2}">
     } catch (e) { console.error(e); box.innerHTML = '<p class="hint">The diagram could not be drawn. Reload the page to try again.</p>'; }
   };
 
-  // ---------------------------------------------------------------- results
+  // ---------------------------------------------------------------- speed
 
-  // A value in a results file is a number, a number with a star ("173000*"), or words ("not measured").
+  // A value in a speed file is a number, a number with a star ("173000*"), or words ("not measured").
   const val = (v) => typeof v === 'number' ? v : /^[\d.]+\*$/.test(v ?? '') ? parseFloat(v) : null;
   const ms = (v) => v < 1000 ? `${v < 10 ? v : Math.round(v)} ms` : `${(v / 1000).toFixed(v < 19950 ? 1 : 0).replace(/\.0$/, '')} s`;
   const show = (v, unit) => val(v) === null ? esc(v ?? '–') : (unit === 'ms' ? ms(val(v)) : `${val(v).toLocaleString('en')}${unit === '%' ? '%' : ` ${esc(unit || '')}`}`) + (String(v).endsWith('*') ? '*' : '');
@@ -168,12 +170,21 @@ ${b.rows.map((r) => `<details class="${r.line_above ? 'brk' : ''}"><summary clas
   const STATE = { done: 'Done', doing: 'In progress', planned: 'Planned' };
   const tally = (rows) => { const all = rows.flatMap((r) => r.goals); return Object.fromEntries(Object.keys(STATE).map((k) => [k, all.filter((o) => o.state === k).length])); };
   const goal = (o) => {
-    const broken = o.state === 'done' && o.tests.some((x) => x.kind === 'fail');
-    const more = [o.note && `<p>${esc(o.note)}</p>`, o.left && `<p><b>Left to do.</b> ${esc(o.left)}</p>`, o.tests.length && `<ul class="ts">${o.tests.map((x) => `<li>${mark(x.kind)}<span>${esc(x.name)} <small>${TESTED[x.kind]}</small></span></li>`).join('')}</ul>`,
+    const n = o.tests.length, reqs = o.requirements;
+    const more = [`<p><b>Done when</b>${esc(o.done_when)}</p>`, o.reopened && `<p><b>Open again because</b>${esc(o.reopened)}</p>`, o.left && `<p><b>Left to do</b>${esc(o.left)}</p>`,
+      reqs.length ? `<p><b>Requirements</b></p><dl class="rq">${reqs.map((r) => `<dt>${esc(r.id)}</dt><dd><b>${esc(r.name)}</b>${esc(r.text)} <small>${r.met ? 'Met' : r.agreed ? 'Not met yet' : 'Waits for an agreed value'}</small></dd>`).join('')}</dl>` : o.state === 'done' && '<p><b>Requirements</b>None written yet</p>', n && `<p><b>Tests</b></p><ul class="ts">${o.tests.map((x) => `<li>${mark(x.kind)}<span>${esc(x.name)} <small>${TESTED[x.kind]}</small></span></li>`).join('')}</ul>`, o.note && `<p>${esc(o.note)}</p>`,
       o.links.length && `<p class="ls">${o.links.map(([to, name]) => `<a class="plink" href="${esc(to)}"${to[0] === '#' ? '' : ' target="_blank" rel="noopener"'}>${esc(name)}</a>`).join('')}</p>`].filter(Boolean).join('');
-    const tags = [broken && '<em class="bad">A test behind this fails</em>', o.by && `<em>Aim: ${esc(o.by)}</em>`, o.needs && `<em class="wait">Needs ${esc(o.needs)}</em>`].filter(Boolean).join('');
-    const face = `<i class="st ${o.state}"></i><span>${esc(o.text).replace(/ (\S+)$/, more ? ' <u>$1</u>' : ' $1')}${tags}</span>`;
-    return more ? `<details class="oc"><summary>${face}</summary><div>${more}</div></details>` : `<div class="oc"><div class="flat">${face}</div></div>`;
+    const proof = { tests: `${n} test${n > 1 ? 's' : ''} pass${n > 1 ? '' : 'es'}`, measured: 'Measured', document: 'In a document', own: 'Tests of its own' }[o.proof];
+    const tags = [o.reopened && '<em class="bad">Was done, and is open again</em>', proof && `<em>${proof}${reqs.length ? `, ${reqs.length} requirement${reqs.length > 1 ? 's' : ''}` : ''}</em>`, o.by && `<em>Aim: ${esc(o.by)}</em>`, o.needs && `<em class="wait">Needs ${esc(o.needs)}</em>`].filter(Boolean).join('');
+    const face = `<i class="st ${o.state}"></i><span><b>${esc(o.name)}</b>${esc(o.text).replace(/ (\S+)$/, ' <u>$1</u>')}${tags}</span>`;
+    return `<details class="oc"><summary>${face}</summary><div>${more}</div></details>`;
+  };
+  // What each state means, next to its number, and how the done goals are proven.
+  const MEANS = { done: 'What it says under "Done when" is true on the main version. Every test behind it passes, and its requirements are met. If that changes, the page opens the goal again.', doing: 'Somebody works on it now. The goal says what is left.', planned: 'Not started. The goal already says when it counts as done.' };
+  const proven = (list) => {
+    const done = list.flatMap((g) => g.goals).filter((o) => o.state === 'done'), by = (k) => done.filter((o) => o.proof === k).length;
+    const ways = [['tests', 'are proven by tests on the whole system'], ['document', 'by a document'], ['measured', 'by a measurement'], ['own', 'by tests of its own']].filter(([k]) => by(k)).map(([k, how]) => `${by(k)} ${how}`);
+    return `Of the ${done.length} done goals, ${ways.join(', ').replace(/, ([^,]*)$/, ' and $1')}. ${done.filter((o) => o.requirements.length).length} also have a written requirement.`;
   };
   const board = (list) => `<div class="pg"><div class="h"><span></span>${Object.entries(STATE).map(([k, n]) => `<span><i class="st ${k}"></i>${n}</span>`).join('')}</div>
 ${list.map((g) => `<section id="progress-${g.id}"><header><h3>${esc(g.title)}</h3><p>${esc(g.line)}</p><small>${g.section ? `Section ${esc(g.section)}. ` : ''}${g.lead ? `Led by ${esc(g.lead)}` : `Led by ${g.owners.map((o) => `@${esc(o.handle)}`).join(' and ')}`}</small></header>
@@ -182,22 +193,22 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
   // What changed between a saved version and now. Goals are the same when their id is, whatever the words or the row.
   const since = (before) => {
     const flat = (rows) => new Map(rows.flatMap((r) => r.goals.map((o) => [o.id, o]))), was = flat(before), is = flat(D.progress), now = [...is.values()], had = (o) => was.get(o.id)?.state;
-    const names = (list) => list.map((x) => x.text || x.title);
+    const names = (list) => list.map((x) => x.name || x.title);
     const groups = [
       ['Finished', names(now.filter((o) => had(o) && had(o) !== 'done' && o.state === 'done'))], ['Started', names(now.filter((o) => had(o) === 'planned' && o.state === 'doing'))],
       ['No longer done', names(now.filter((o) => had(o) === 'done' && o.state !== 'done'))], ['Put on hold', names(now.filter((o) => had(o) === 'doing' && o.state === 'planned'))],
       ['Taken into the plan', names(D.progress.filter((r) => r.section && before.some((b) => b.id === r.id && !b.section)))],
-      ['New', now.filter((o) => !had(o)).map((o) => `${o.text} (${STATE[o.state].toLowerCase()})`)], ['Dropped', names([...was.values()].filter((o) => !is.has(o.id)))],
+      ['New', now.filter((o) => !had(o)).map((o) => `${o.name} (${STATE[o.state].toLowerCase()})`)], ['Dropped', names([...was.values()].filter((o) => !is.has(o.id)))],
     ].filter(([, list]) => list.length);
     return `<section class="sec since"><h2>What changed since</h2>${groups.length ? `<dl class="defs">${groups.map(([name, list]) => `<dt>${name}</dt><dd><ul>${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></dd>`).join('')}</dl>` : '<p class="lead">Nothing yet.</p>'}</section>`;
   };
 
   // ---------------------------------------------------------------- tabs
 
-  const TABS = [['overview', 'Overview'], ['progress', 'Progress'], ['stories', 'User stories'], ['arch', 'Architecture'], ['tests', 'Tests'], ['results', 'Results'], ['about', 'Glossary and risks']];
-  const LISTS = { progress: D.saved, stories: D.stories, arch: D.diagrams, results: D.results };
+  const TABS = [['overview', 'Overview'], ['progress', 'Progress'], ['stories', 'User stories'], ['arch', 'Architecture'], ['tests', 'Tests'], ['speed', 'Speed'], ['about', 'Glossary and risks']];
+  const LISTS = { progress: D.saved, stories: D.stories, arch: D.diagrams, speed: D.speed };
   let tab = 'overview';
-  const at = { stories: D.stories[0].id, arch: D.diagrams[0].id, results: D.results[0].id };
+  const at = { stories: D.stories[0].id, arch: D.diagrams[0].id, speed: D.speed[0].id };
   const when = (kind) => kind === 'arch' && later ? '/later' : '';
   const here = () => `#${tab}${at[tab] ? `/${at[tab]}` : ''}${when(tab)}`;
   const choose = (cls, kind) => `<div class="${cls}">${LISTS[kind].map((x) => `<a href="#${kind}/${x.id}${when(kind)}" aria-current="${x.id === at[kind]}">${esc(x.title)}</a>`).join('')}</div>`;
@@ -210,10 +221,10 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
       const old = find(D.saved, at.progress), list = (old || D).progress;
       const plan = list.filter((g) => g.section), extra = list.filter((g) => !g.section), n = tally(plan), all = n.done + n.doing + n.planned, more = tally(extra);
       const versions = D.saved.length ? `<div class="pills"><a href="#progress" aria-current="${!old}">Now</a>${D.saved.map((v) => `<a href="#progress/${v.id}" aria-current="${v === old}">${date(v.id)}</a>`).join('')}</div>` : '';
-      return `${versions}<h1>${n.done} of ${all} goals in the programme plan ${old ? 'were' : 'are'} done${old ? ` on ${date(old.id)}` : ''}</h1><p class="lead">${old ? `${esc(old.why)}. ` : ''}Each row is one part of the ${esc((old || D).plan)}. Click a goal to see the proof, or what ${old ? 'was' : 'is'} left.</p>
-<div class="big"><span class="bar" role="img" aria-label="${n.done} done, ${n.doing} in progress, ${n.planned} planned">${Object.keys(STATE).filter((k) => n[k]).map((k) => `<i class="${k}" style="flex:${n[k]}"></i>`).join('')}</span><div class="key">${Object.entries(STATE).map(([k, name]) => `<div><i class="k-${k}"></i><b>${n[k]}</b><span>${name.toLowerCase()}</span></div>`).join('')}</div></div>
+      return `${versions}<h1>${n.done} of ${all} goals in the programme plan ${old ? 'were' : 'are'} done${old ? ` on ${date(old.id)}` : ''}</h1><p class="lead">${old ? `${esc(old.why)}. ` : ''}Each row is one part of the ${esc((old || D).plan)}. Click a goal to see when it counts as done, and the proof.</p>
+<div class="big"><span class="bar" role="img" aria-label="${n.done} done, ${n.doing} in progress, ${n.planned} planned">${Object.keys(STATE).filter((k) => n[k]).map((k) => `<i class="${k}" style="flex:${n[k]}"></i>`).join('')}</span><div class="key means">${Object.entries(STATE).map(([k, name]) => `<div><i class="k-${k}"></i><b>${n[k]}</b><span>${name.toLowerCase()}</span><p>${MEANS[k]}</p></div>`).join('')}</div><p class="by">${proven(plan)}</p></div>
 ${old ? since(old.progress) : ''}${board(plan)}${extra.length ? `<section class="sec"><h2>Beyond the plan</h2><p class="lead">Work the plan ${old ? 'did' : 'does'} not ask for, or not yet. ${more.done} of ${more.done + more.doing + more.planned} goals ${old ? 'were' : 'are'} done. They do not count in the number above.</p>${board(extra)}</section>` : ''}
-<p class="hint end">Done means it works on the main version, with a test, a measurement or a document as proof. Page built on ${date(D.built)}.</p>`;
+<p class="hint end">Page built on ${date(D.built)}.</p>`;
     },
     stories: () => {
       const s = find(D.stories, at.stories), next = D.stories[(D.stories.indexOf(s) + 1) % D.stories.length];
@@ -226,9 +237,9 @@ ${old ? since(old.progress) : ''}${board(plan)}${extra.length ? `<section class=
 <table><thead><tr><th>Part</th><th></th><th>Pass</th></tr></thead><tbody>${ps.map((p) => `<tr data-part="${p.id}"><td><button type="button" class="plink" data-part="${p.id}">${esc(p.name)}</button></td><td><div style="width:${sum(p.counts) / max * 100}%">${bar(p.counts)}</div></td><td>${p.counts.pass} of ${sum(p.counts)}</td></tr>`).join('')}</tbody></table>
 ${own.length ? `<section class="sec"><h2>Parts with tests of their own</h2><p class="lead">These have no scenarios yet, so they are not in the numbers above.</p><dl class="defs">${own.map((p) => `<dt><button type="button" class="plink" data-part="${p.id}">${esc(p.name)}</button></dt><dd>${esc(p.tests)}</dd>`).join('')}</dl></section>` : ''}`;
     },
-    results: () => {
-      const r = find(D.results, at.results);
-      return `${D.results.length > 1 ? choose('pills', 'results') : ''}<h1>${esc(r.headline)}</h1><p class="lead">${esc(r.line)}</p>
+    speed: () => {
+      const r = find(D.speed, at.speed);
+      return `${D.speed.length > 1 ? choose('pills', 'speed') : ''}<h1>${esc(r.headline)}</h1><p class="lead">${esc(r.line)}</p>
 ${r.blocks.map((b, i) => `<section class="${b.fold ? 'cost' : 'sec'}">${BLOCK[b.type](b, `${r.id}/${i}`)}</section>`).join('')}
 <p class="hint end">${r.note ? `${esc(r.note)} ` : ''}Measured ${esc(r.measured)}. Source: ${esc(r.source)}. ${keptBy(r)}.</p>`;
     },
@@ -268,11 +279,11 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
     // On a phone these rows scroll sideways, so bring what is on into view.
     for (const on of [$('nav a[aria-current=page]'), main.querySelector(':is(.pills,.seg) a[aria-current=true]')]) if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16;
   };
-  // #stories/ask, #arch/vault, #arch/vault/later, #results/vault-speed and #part/gamebus all work as links.
+  // #stories/ask, #arch/vault, #arch/vault/later, #speed/vault-speed and #part/gamebus all work as links.
   const route = () => {
     let [a, b, c] = location.hash.slice(1).split('/');
     const y = tab === 'arch' && a === 'arch' && b === at.arch ? scrollY : 0; // the switch leaves the page where it is
-    if (a === 'speed') [a, b] = ['results', 'vault-speed']; // links from before the tab was renamed
+    if (a === 'results') a = 'speed'; // links from when the tab had that name
     const part = a === 'part' && P[b] ? b : null;
     if (part) a = 'arch'; else if (a === 'arch') later = c === 'later';
     if (TABS.some(([k]) => k === a)) tab = a;
