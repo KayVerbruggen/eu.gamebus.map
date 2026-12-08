@@ -1,5 +1,5 @@
 @font-face{font-family:"Instrument Sans";src:url(instrument-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#131416);--ink:light-dark(#111214,#f1f1f3);--dim:light-dark(#5b5e66,#a5a8b1);--line:light-dark(#e2e3e7,#303238);--soft:light-dark(#f4f4f6,#1d1f23);--pass:light-dark(#0f8a5f,#35b987);--fail:#d5382c;--skip:light-dark(#9ba0ab,#767b87);--none:light-dark(#dcdee3,#3a3d45);--c-in:light-dark(#e3f1fc,#15324a);--b-in:light-dark(#2a7ab8,#6fb3e8);--c-vault:light-dark(#fff3c9,#3d3413);--b-vault:light-dark(#b48a00,#e0bf4a);--c-use:light-dark(#e0f5ea,#173a2c);--b-use:light-dark(#1c8a5c,#5cc596);--c-code:light-dark(#f1f1f4,#26282e);--b-code:light-dark(#7d828d,#8b909c);--look:#f26a1b;--doing:light-dark(#2a7ab8,#6fb3e8);--wait:light-dark(#9a5b00,#e5a94f);}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131416);--ink:light-dark(#111214,#f1f1f3);--dim:light-dark(#5b5e66,#a5a8b1);--line:light-dark(#e2e3e7,#303238);--soft:light-dark(#f4f4f6,#1d1f23);--pass:light-dark(#0f8a5f,#35b987);--fail:#d5382c;--skip:light-dark(#9ba0ab,#767b87);--none:light-dark(#dcdee3,#3a3d45);--c-in:light-dark(#e3f1fc,#15324a);--b-in:light-dark(#2a7ab8,#6fb3e8);--c-vault:light-dark(#fff3c9,#3d3413);--b-vault:light-dark(#b48a00,#e0bf4a);--c-use:light-dark(#e0f5ea,#173a2c);--b-use:light-dark(#1c8a5c,#5cc596);--c-code:light-dark(#f1f1f4,#26282e);--b-code:light-dark(#7d828d,#8b909c);--c-tgg:light-dark(#f1e8fb,#32234a);--b-tgg:light-dark(#8250c4,#b892ec);--look:#f26a1b;--doing:light-dark(#2a7ab8,#6fb3e8);--wait:light-dark(#9a5b00,#e5a94f);}
 *{box-sizing:border-box;min-width:0}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
 h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0;padding:0}
@@ -66,7 +66,7 @@ h2{font-size:24px;line-height:1.2;letter-spacing:-.015em;font-weight:600}
 .cell{background:var(--c);border-radius:8px;padding:10px 12px;font-size:15px;line-height:1.3;display:grid;align-items:center;min-height:42px;position:relative;z-index:1}
 .cell.wide{text-align:center}
 .wire{width:2px;background:var(--line);justify-self:center}
-.g-in{--c:var(--c-in);--b:var(--b-in)}.g-vault{--c:var(--c-vault);--b:var(--b-vault)}.g-use{--c:var(--c-use);--b:var(--b-use)}.g-code,.g-tgg{--c:var(--c-code);--b:var(--b-code)}.g-ext{--c:var(--bg);--b:var(--skip)}
+.g-in{--c:var(--c-in);--b:var(--b-in)}.g-vault{--c:var(--c-vault);--b:var(--b-vault)}.g-use{--c:var(--c-use);--b:var(--b-use)}.g-code{--c:var(--c-code);--b:var(--b-code)}.g-tgg{--c:var(--c-tgg);--b:var(--b-tgg)}.g-ext{--c:var(--bg);--b:var(--skip)}
 .tst{font-size:15px;align-self:start}.tst summary{display:flex;gap:8px;align-items:center}.tst summary:hover span{text-decoration:underline;text-underline-offset:3px}
 .tst p{color:var(--dim);padding:6px 0 0 28px;line-height:1.4}
 .ic{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff;background:var(--pass);font-style:normal}.ic.no{background:none;border:2px solid var(--skip)}.ic.bad{background:var(--fail)}
@@ -101,8 +101,16 @@ h2{font-size:24px;line-height:1.2;letter-spacing:-.015em;font-weight:600}
 .seg{width:max-content;max-width:100%;margin-top:24px;display:flex;background:var(--soft);border-radius:10px;padding:4px;overflow-x:auto}
 .seg :is(a,button){flex:none;padding:8px 14px;border-radius:7px;white-space:nowrap;color:var(--dim)}
 .seg :is(a,button)[aria-current=true]{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:0 1px 3px #0002}
+.how{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 32px;margin-top:24px}
+.how .seg{margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:20px;list-style:none;font-size:15px;color:var(--dim)}
+.legend li{display:flex;align-items:center;gap:8px}
+.legend i{width:18px;height:14px;border-radius:4px;background:var(--c);border:1.5px solid var(--b)}
+.legend .g-ext{border-radius:7px;border-color:var(--b-code)}
+.legend .dash{width:26px;height:0;border:0;border-top:2px dashed var(--b-code);border-radius:0;background:none}
 .dia{margin-top:24px;overflow-x:auto;min-height:420px;display:grid;place-items:center}
 .dia svg{max-width:100%!important;height:auto;min-width:min(760px,100%)}
+.dia .edge-pattern-dotted{stroke-dasharray:6 5!important;stroke-width:1.75px!important}
 .dia .node{cursor:pointer}.dia .node.no{cursor:default}
 .dia .node:not(.no):hover rect,.dia .node:not(.no):hover path{stroke-width:2.5px!important}
 .hint{color:var(--dim);font-size:15px;margin-top:12px}

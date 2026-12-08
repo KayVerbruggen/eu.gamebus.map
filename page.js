@@ -63,20 +63,30 @@ ${s.steps.map((x, i) => `<p class="say" style="grid-row:1;grid-column:${i + 2}">
   // ---------------------------------------------------------------- diagrams
 
   const usedBy = (id) => Object.values(P).filter((p) => p.uses.some((u) => u.part === id)).map((p) => p.id);
+  let later = false; // the switch on the Architecture tab: today, or the design in `later`
+  // The diagram on screen. A `later` design has its own links, and only the nodes that are new or say something else.
+  const shown = () => { const d = find(D.diagrams, at.arch); return later && d.later ? { ...d, ...d.later, nodes: { ...d.nodes, ...d.later.nodes } } : d; };
+  const linksOf = (d) => d.auto === 'imports' ? Object.values(P).filter((p) => !d.without?.includes(p.group)).flatMap((p) => p.uses.filter((u) => u.kind === 'imports').map((u) => [p.id, u.part])) : d.links || [];
+  const groupIn = (d, id) => d.nodes?.[id]?.group || P[id]?.group || 'ext';
+  // What the colours and the dashed line mean, only for those this diagram has.
+  const legend = (d) => {
+    const links = linksOf(d), has = new Set(links.flatMap(([a, b]) => [groupIn(d, a), groupIn(d, b)]));
+    const items = [...D.groups, { id: 'ext', name: 'Outside the project' }].filter((g) => has.has(g.id)).map((g) => `<li><i class="g-${g.id}"></i>${esc(g.name)}</li>`);
+    if (links.some((l) => l[3]?.startsWith('planned'))) items.push('<li><i class="dash"></i>Planned, not connected yet</li>');
+    return `<ul class="legend" aria-label="What the colours mean">${items.join('')}</ul>`;
+  };
   const mermaidText = (d) => {
-    const nodes = d.nodes || {};
-    let links = d.links || [];
-    if (d.auto === 'imports') links = Object.values(P).filter((p) => !d.without?.includes(p.group)).flatMap((p) => p.uses.filter((u) => u.kind === 'imports').map((u) => [p.id, u.part]));
+    const nodes = d.nodes || {}, links = linksOf(d);
     const seen = new Set();
     // Mermaid lays nodes out in the order it meets them, so each is described where a link first names it.
     const node = (id) => {
       if (seen.has(id)) return id;
       seen.add(id);
-      const n = typeof nodes[id] === 'object' && nodes[id] || { line: nodes[id] }, part = P[id], group = n.group || part?.group || 'ext';
+      const n = typeof nodes[id] === 'object' && nodes[id] || { line: nodes[id] }, part = P[id], group = groupIn(d, id);
       const label = `"<b>${esc(n.name || part.name)}</b>${n.line ? `<br/>${esc(n.line)}` : ''}"`;
       return `${id}${group === 'ext' ? `([${label}])` : n.shape === 'store' ? `[(${label})]` : `[${label}]`}:::${group}`;
     };
-    return `flowchart LR\n${links.map(([a, b, label, style]) => `  ${node(a)} ${{ both: '<-->', planned: '-.->' }[style] || '-->'}${label ? `|"${esc(label)}"|` : ''} ${node(b)}`).join('\n')}`;
+    return `flowchart LR\n${links.map(([a, b, label, style]) => `  ${node(a)} ${{ both: '<-->', planned: '-.->', 'planned both': '<-.->' }[style] || '-->'}${label ? `|"${esc(label)}"|` : ''} ${node(b)}`).join('\n')}`;
   };
   let mermaidLoads;
   const getMermaid = () => mermaidLoads ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'mermaid.min.js'; s.onload = () => ok(window.mermaid); s.onerror = () => { mermaidLoads = null; no(new Error('mermaid.min.js did not load')); }; document.head.append(s); });
@@ -86,8 +96,8 @@ ${s.steps.map((x, i) => `<p class="say" style="grid-row:1;grid-column:${i + 2}">
     document.body.append(tint);
     const color = (v) => { tint.style.color = `var(--${v})`; return getComputedStyle(tint).color.replace(/^rgb\((\d+), (\d+), (\d+)\)$/, (_, ...c) => `#${c.slice(0, 3).map((x) => (+x).toString(16).padStart(2, '0')).join('')}`); };
     const ink = color('ink'), bg = color('bg'), line = color('b-code');
-    const classes = ['in', 'vault', 'use', 'code'].map((k) => `  classDef ${k} fill:${color(`c-${k}`)},stroke:${color(`b-${k}`)},stroke-width:1.5px,color:${ink},rx:10,ry:10`).join('\n');
-    const all = `${mermaidText(d)}\n${classes}\n${classes.split('\n').at(-1).replace('code', 'tgg')}\n  classDef ext fill:${bg},stroke:${line},color:${ink}`;
+    const classes = D.groups.map(({ id: k }) => `  classDef ${k} fill:${color(`c-${k}`)},stroke:${color(`b-${k}`)},stroke-width:1.5px,color:${ink},rx:10,ry:10`).join('\n');
+    const all = `${mermaidText(d)}\n${classes}\n  classDef ext fill:${bg},stroke:${line},color:${ink}`;
     const theme = { fontFamily: '"Instrument Sans",system-ui,sans-serif', fontSize: '16px', primaryTextColor: ink, lineColor: line, edgeLabelBackground: bg, primaryColor: color('c-code'), tertiaryColor: bg };
     tint.remove();
     try {
@@ -188,8 +198,9 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
   const LISTS = { progress: D.saved, stories: D.stories, arch: D.diagrams, results: D.results };
   let tab = 'overview';
   const at = { stories: D.stories[0].id, arch: D.diagrams[0].id, results: D.results[0].id };
-  const here = () => `#${tab}${at[tab] ? `/${at[tab]}` : ''}`;
-  const choose = (cls, kind) => `<div class="${cls}">${LISTS[kind].map((x) => `<a href="#${kind}/${x.id}" aria-current="${x.id === at[kind]}">${esc(x.title)}</a>`).join('')}</div>`;
+  const when = (kind) => kind === 'arch' && later ? '/later' : '';
+  const here = () => `#${tab}${at[tab] ? `/${at[tab]}` : ''}${when(tab)}`;
+  const choose = (cls, kind) => `<div class="${cls}">${LISTS[kind].map((x) => `<a href="#${kind}/${x.id}${when(kind)}" aria-current="${x.id === at[kind]}">${esc(x.title)}</a>`).join('')}</div>`;
   const VIEW = {
     overview: () => `<h1>${T.pass} of ${T.tests} scenarios pass, and ${T.fail || 'none'} fail</h1><p class="lead">Each person keeps their data in their own vault. Apps, studies and hospitals ask before they read it.</p>
 <div class="big">${bar(T)}<div class="key">${[['pass', 'pass'], ['skip', 'skipped in the last run'], ['none', 'have no test yet'], ['fail', 'fail']].map(([k, n]) => `<div><i class="k-${k}"></i><b>${T[k]}</b><span>${n}</span></div>`).join('')}</div></div>
@@ -208,7 +219,7 @@ ${old ? since(old.progress) : ''}${board(plan)}${extra.length ? `<section class=
       const s = find(D.stories, at.stories), next = D.stories[(D.stories.indexOf(s) + 1) % D.stories.length];
       return `${choose('pills', 'stories')}<div class="hd"><div><h1>${esc(s.title)}</h1><p class="lead">${esc(s.line)}</p></div><div class="proof">${proof(s)}</div></div>${process(s)}<p class="next"><span class="hint">${keptBy(s)}</span><a class="plink" href="#stories/${next.id}">Next: ${esc(next.title)}</a></p>`;
     },
-    arch: () => { const d = find(D.diagrams, at.arch); return `<h1>${esc(d.title)}</h1><p class="lead">${esc(d.line)}</p>${choose('seg', 'arch')}<div class="dia"></div><p class="hint">Click a part to see what it does, its screens and its tests. ${keptBy(d)}.</p>`; },
+    arch: () => { const d = shown(), sides = d.later ? `<div class="seg when" role="group" aria-label="Which design"><a href="#arch/${d.id}" aria-current="${!later}">Today</a><a href="#arch/${d.id}/later" aria-current="${later}">${esc(D.later)}</a></div>` : ''; return `<h1>${esc(d.title)}</h1><p class="lead">${esc(d.line)}</p><div class="how">${choose('seg', 'arch')}${sides}</div>${legend(d)}<div class="dia"></div><p class="hint">Click a part to see what it does, its screens and its tests. ${keptBy(d)}.</p>`; },
     tests: () => {
       const all = Object.values(P), ps = all.filter((p) => sum(p.counts)).sort((a, b) => sum(b.counts) - sum(a.counts)), own = all.filter((p) => !sum(p.counts) && p.tests), max = sum(ps[0].counts);
       return `<h1>Tests per part</h1><p class="lead">A scenario is one sentence about what a person can do. Its test runs it against the demo.</p>
@@ -253,22 +264,23 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
   const render = () => {
     main.innerHTML = VIEW[tab]();
     document.querySelectorAll('nav a').forEach((a) => a.setAttribute('aria-current', a.hash === `#${tab}` ? 'page' : 'false'));
-    if (tab === 'arch') draw(find(D.diagrams, at.arch));
+    if (tab === 'arch') draw(shown());
     // On a phone these rows scroll sideways, so bring what is on into view.
     for (const on of [$('nav a[aria-current=page]'), main.querySelector(':is(.pills,.seg) a[aria-current=true]')]) if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16;
   };
-  // #stories/ask, #arch/vault, #results/vault-speed and #part/gamebus all work as links.
+  // #stories/ask, #arch/vault, #arch/vault/later, #results/vault-speed and #part/gamebus all work as links.
   const route = () => {
-    let [a, b] = location.hash.slice(1).split('/');
+    let [a, b, c] = location.hash.slice(1).split('/');
+    const y = tab === 'arch' && a === 'arch' && b === at.arch ? scrollY : 0; // the switch leaves the page where it is
     if (a === 'speed') [a, b] = ['results', 'vault-speed']; // links from before the tab was renamed
     const part = a === 'part' && P[b] ? b : null;
-    if (part) a = 'arch';
+    if (part) a = 'arch'; else if (a === 'arch') later = c === 'later';
     if (TABS.some(([k]) => k === a)) tab = a;
     if (a === 'progress') at.progress = null; // without a day it shows now
     if (!part && LISTS[a] && find(LISTS[a], b)) at[a] = b;
     panel.hidden = lb.hidden = true;
     render();
-    scrollTo(0, 0);
+    scrollTo(0, y);
     if (part) open(part);
   };
   const act = (e) => {
@@ -282,7 +294,7 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
       ring.hidden = !box;
       if (box) ring.style.cssText = `left:${box[0] / 5.85}%;width:${box[2] / 5.85}%;top:${box[1] / 12.66}%;height:${box[3] / 12.66}%`;
       lb.hidden = false;
-    } else if (d.opens) location.hash = `#arch/${d.opens}`;
+    } else if (d.opens) location.hash = `#arch/${d.opens}${when('arch')}`;
     else if (d.part) open(d.part);
     else if (d.pick) {
       const y = scrollY, x = t.parentElement.scrollLeft;
@@ -301,7 +313,7 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
     if (e.key === 'Escape') { if (lb.hidden) close(); else lb.hidden = true; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.node')) { e.preventDefault(); act(e); }
   });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (tab === 'arch') draw(find(D.diagrams, at.arch)); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (tab === 'arch') draw(shown()); });
   addEventListener('hashchange', route);
   route();
 }
