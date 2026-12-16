@@ -179,9 +179,21 @@ td .bar{height:14px}tr:hover td{background:var(--soft)}tbody tr{cursor:pointer}
 .date-field [type=date]{position:absolute;bottom:0;left:0;opacity:0;pointer-events:none;width:100%;height:1px}
 .agenda section{margin-top:36px}
 .agenda h2{padding-bottom:10px;border-bottom:1px solid var(--ink);overflow-wrap:anywhere}
-.agenda li{padding-block:16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:6px 16px}
-.agenda li p{grid-column:1/-1}
+.agenda .update{padding-block:16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:6px 16px}
+.agenda .summary{grid-column:1/-1;display:flex;gap:14px;align-items:flex-start}
+.agenda .summary>div:first-child{flex:1}
+.agenda .previews{display:flex;gap:8px;flex-shrink:0}
+.agenda .shot{width:72px;border-radius:7px;cursor:zoom-in}
+.agenda .timings{padding:18px;background:var(--soft);border-radius:12px;margin:16px 0}
+.timings li{display:grid;grid-template-columns:2fr 3fr;gap:8px 18px;border-top:1px solid var(--line);margin-top:12px;padding-top:12px;align-items:center}
+.timings figcaption{margin-bottom:14px}
+.timings small{display:block}
+.timing{display:grid;grid-template-columns:92px 1fr 72px;align-items:center;gap:8px;font-size:15px;font-variant-numeric:tabular-nums}
+.timing i{height:9px;background:var(--dim);border-radius:2px;min-width:1px}
+.timing+.timing i{background:var(--b-in)}
+.timing b{text-align:right}
+@media(max-width:700px){.timings li{grid-template-columns:1fr}.agenda .summary{flex-direction:column}.agenda .timings{padding:12px}.timing{grid-template-columns:78px 1fr 62px;font-size:14px}}
 .agenda small{color:var(--dim);font-size:15px}
 .agenda a{margin-right:10px;font-size:18px}
-@media(max-width:600px){.agenda li{grid-template-columns:1fr}}
+@media(max-width:600px){.agenda .update{grid-template-columns:1fr}}
 .pg section{scroll-margin-top:130px}

@@ -229,6 +229,26 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
     for (const g of goals) details.push(`<p><b>${STATE[g.state]}</b> ${esc(g.name)}</p>`);
     return details.join('') || `<p>${esc(item.what || item.headline || item.line)}</p>`;
   };
+  const agendaPictures = (item, fields, since, shown) => {
+    const pictures = item.shots?.map((shot) => ({ shot, text: item.name })) || item.steps?.filter((s) => s.shot) || [];
+    const recent = pictures.filter((s) => fields['shot/' + s.shot] >= since);
+    const candidates = recent.length ? recent : [pictures[item.cover] || pictures[0]].filter(Boolean);
+    const preview = candidates.filter((s) => !shown.has(s.shot)).slice(0, 3);
+    for (const s of preview) shown.add(s.shot);
+    return preview.length ? `<div class="previews">${preview.map((s) => img(s.shot, s.text)).join('')}</div>` : '';
+  };
+  const agendaChart = (items) => {
+    const rows = items.map(({ item, updated }) => {
+      const [id, name, label] = D.comparisons[item.id];
+      const view = find(item.blocks.flatMap((b) => b.views || []), id);
+      const row = view.groups.flatMap((g) => g.rows).find((r) => r.name === name);
+      const max = Math.max(row.a, row.b, 1);
+      const bars = ['a', 'b'].map((k) =>
+        `<div class="timing"><span>${esc(view[k])}</span><i style="width:${100 * row[k] / max}%"></i><b>${ms(row[k])}</b></div>`).join('');
+      return `<li><div><a class="plink" href="#speed/${esc(item.id)}">${esc(label)}</a><small>${date(updated)}</small></div><div>${bars}</div></li>`;
+    }).join('');
+    return `<figure class="timings"><figcaption><h3>Performance</h3><small>Shorter is faster. Each pair has its own scale.</small></figcaption><ul>${rows}</ul></figure>`;
+  };
   const agendaRows = (since) => {
     const groups = new Map();
     const kinds = { parts: 'Part', stories: 'User story', diagrams: 'Diagram', speed: 'Speed', progress: 'Progress' };
@@ -236,16 +256,24 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
       if (updated < since) continue;
       const item = kind === 'parts' ? P[id] : find(D[kind], id);
       const owners = item.owners.map((o) => '@' + o.handle).sort().join(' and ');
+      if (!groups.has(owners)) groups.set(owners, { rows: [], timings: [], shown: new Set() });
+      const group = groups.get(owners);
+      if (kind === 'speed' && D.comparisons[id]) {
+        group.timings.push({ item, updated });
+        continue;
+      }
       const tab = { parts: 'part', diagrams: 'arch' }[kind] || kind;
       const href = kind === 'progress' ? '#progress/row/' + id : '#' + tab + '/' + id;
-      const row = `<li><div><a class="plink" href="${esc(href)}">${esc(item.name || item.title)}</a><small>${kinds[kind]}</small></div>
+      const pictures = agendaPictures(item, fields, since, group.shown);
+      const row = `<li class="update"><div><a class="plink" href="${esc(href)}">${esc(item.name || item.title)}</a><small>${kinds[kind]}</small></div>
         <small>${added >= since ? 'Added ' + date(added) : 'Updated ' + date(updated)}</small>
-        ${agendaDetails(item, added >= since ? {} : fields, since)}</li>`;
-      if (!groups.has(owners)) groups.set(owners, []);
-      groups.get(owners).push({ updated, row });
+        <div class="summary"><div>${agendaDetails(item, added >= since ? {} : fields, since)}</div>${pictures}</div></li>`;
+      group.rows.push({ updated, row });
     }
-    return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([owners, rows]) =>
-      `<section><h2>${esc(owners)}</h2><ul>${rows.sort((a, b) => b.updated.localeCompare(a.updated)).map((r) => r.row).join('')}</ul></section>`
+    const newest = (a, b) => b.updated.localeCompare(a.updated);
+    return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([owners, { rows, timings }]) =>
+      `<section><h2>${esc(owners)}</h2>${timings.length ? agendaChart(timings.sort(newest)) : ''}
+        <ul>${rows.sort(newest).map((r) => r.row).join('')}</ul></section>`
     ).join('') || `<p class="lead">No map updates since ${date(since)}.</p>`;
   };
   const agenda = () => {
