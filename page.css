@@ -170,3 +170,15 @@ td .bar{height:14px}tr:hover td{background:var(--soft)}tbody tr{cursor:pointer}
 .means{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}.means p{grid-column:2;color:var(--dim);font-size:15px;line-height:1.4;margin-top:4px}.by{margin-top:24px}
 @media(max-width:900px){.means{grid-template-columns:minmax(0,1fr)}.pg .h{display:none}.pg{border-top:1px solid var(--ink)}.pg section{grid-template-columns:minmax(0,1fr);gap:16px}.pg .nil{display:none}.pg h4{display:block;font-size:14px;font-weight:600;color:var(--dim);margin-bottom:2px}}
 .since{margin-top:48px}.since .defs{max-width:none}.since dd{color:var(--ink)}.since li+li{margin-top:4px}
+
+.agenda{max-width:880px}
+.agenda label{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-weight:600;margin-top:24px}
+.agenda input{font:inherit;color:inherit;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.agenda section{margin-top:36px}
+.agenda h2{padding-bottom:10px;border-bottom:1px solid var(--ink);overflow-wrap:anywhere}
+.agenda li{padding-block:16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:6px 16px}
+.agenda li p{grid-column:1/-1}
+.agenda small{color:var(--dim);font-size:15px}
+.agenda a{margin-right:10px;font-size:18px}
+@media(max-width:600px){.agenda li{grid-template-columns:1fr}}
+.pg section{scroll-margin-top:130px}

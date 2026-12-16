@@ -205,14 +205,59 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
 
   // ---------------------------------------------------------------- tabs
 
-  const TABS = [['overview', 'Overview'], ['progress', 'Progress'], ['stories', 'User stories'], ['arch', 'Architecture'], ['tests', 'Tests'], ['speed', 'Speed'], ['about', 'Glossary and risks']];
+  const TABS = [['overview', 'Overview'], ['agenda', 'Agenda'], ['progress', 'Progress'], ['stories', 'User stories'], ['arch', 'Architecture'], ['tests', 'Tests'], ['speed', 'Speed'], ['about', 'Glossary and risks']];
   const LISTS = { progress: D.saved, stories: D.stories, arch: D.diagrams, speed: D.speed };
   let tab = 'overview';
   const at = { stories: D.stories[0].id, arch: D.diagrams[0].id, speed: D.speed[0].id };
   const when = (kind) => kind === 'arch' && later ? '/later' : '';
   const here = () => `#${tab}${at[tab] ? `/${at[tab]}` : ''}${when(tab)}`;
   const choose = (cls, kind) => `<div class="${cls}">${LISTS[kind].map((x) => `<a href="#${kind}/${x.id}${when(kind)}" aria-current="${x.id === at[kind]}">${esc(x.title)}</a>`).join('')}</div>`;
+  // Calendar days in the project timezone. A link can cover any number of missed meetings.
+  const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const validDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && s <= D.built && Number.isFinite(Date.parse(s)) && isoDay(Date.parse(s)) === s;
+  const daysSinceWednesday = (new Date(D.built).getUTCDay() + 4) % 7 || 7;
+  const previousWednesday = isoDay(Date.parse(D.built) - daysSinceWednesday * 86400000);
+  const agendaDetails = (item, fields, since) => {
+    const changed = (key) => fields[key] >= since;
+    const labels = { uses: 'Connections', shots: 'Screenshots', steps: 'Story steps', later: 'Planned design', blocks: 'Measurements' };
+    const lines = Object.entries(labels).filter(([key]) => changed(key)).map(([, label]) => label);
+    const goals = (item.goals || []).filter((g) => changed('goal/' + g.id));
+    const details = [['what', 'What it does'], ['runs', 'Runs on'], ['tests', 'Tests'], ['next', 'Next']]
+      .filter(([key]) => changed(key) && item[key])
+      .map(([key, label]) => `<p><b>${label}</b> ${esc(item[key])}</p>`);
+    if (lines.length) details.push(`<p><b>Updated</b> ${lines.join(', ')}</p>`);
+    for (const g of goals) details.push(`<p><b>${STATE[g.state]}</b> ${esc(g.name)}</p>`);
+    return details.join('') || `<p>${esc(item.what || item.headline || item.line)}</p>`;
+  };
+  const agendaRows = (since) => {
+    const groups = new Map();
+    const kinds = { parts: 'Part', stories: 'User story', diagrams: 'Diagram', speed: 'Speed', progress: 'Progress' };
+    for (const { kind, id, updated, added, fields } of D.agenda) {
+      if (updated < since) continue;
+      const item = kind === 'parts' ? P[id] : find(D[kind], id);
+      const owners = item.owners.map((o) => '@' + o.handle).sort().join(' and ');
+      const tab = { parts: 'part', diagrams: 'arch' }[kind] || kind;
+      const href = kind === 'progress' ? '#progress/row/' + id : '#' + tab + '/' + id;
+      const row = `<li><div><a class="plink" href="${esc(href)}">${esc(item.name || item.title)}</a><small>${kinds[kind]}</small></div>
+        <small>${added >= since ? 'Added ' + date(added) : 'Updated ' + date(updated)}</small>
+        ${agendaDetails(item, added >= since ? {} : fields, since)}</li>`;
+      if (!groups.has(owners)) groups.set(owners, []);
+      groups.get(owners).push({ updated, row });
+    }
+    return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([owners, rows]) =>
+      `<section><h2>${esc(owners)}</h2><ul>${rows.sort((a, b) => b.updated.localeCompare(a.updated)).map((r) => r.row).join('')}</ul></section>`
+    ).join('') || `<p class="lead">No map updates since ${date(since)}.</p>`;
+  };
+  const agenda = () => {
+    if (!D.agenda) return '<h1>Meeting agenda</h1><p class="lead">This build has no map history.</p>';
+    return `<div class="agenda"><h1>Meeting agenda</h1>
+      <p class="lead">Map updates by owner, including the day you pick. Each item shows its latest version.</p>
+      <label>Last meeting <input type="date" required max="${D.built}" value="${at.agenda}"></label>
+      <p class="hint">Through ${date(D.built)}</p>
+      <div id="updates" aria-live="polite">${agendaRows(at.agenda)}</div></div>`;
+  };
   const VIEW = {
+    agenda,
     overview: () => `<h1>${T.pass} of ${T.tests} scenarios pass, and ${T.fail || 'none'} fail</h1><p class="lead">Each person keeps their data in their own vault. Apps, studies and hospitals ask before they read it.</p>
 <div class="big">${bar(T)}<div class="key">${[['pass', 'pass'], ['skip', 'skipped in the last run'], ['none', 'have no test yet'], ['fail', 'fail']].map(([k, n]) => `<div><i class="k-${k}"></i><b>${T[k]}</b><span>${n}</span></div>`).join('')}</div></div>
 <section class="sec"><h2>What people can do with it</h2><div class="row7">${D.stories.map((s) => { const x = s.steps[s.cover]; return `<a href="#stories/${s.id}">${x.shot ? thumb(x) : '<span class="crop nopic">Two systems talk, no screen</span>'}<b>${esc(s.title)}</b><small>${tested(s)}</small></a>`; }).join('')}</div></section>
@@ -287,11 +332,13 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
     const part = a === 'part' && P[b] ? b : null;
     if (part) a = 'arch'; else if (a === 'arch') later = c === 'later';
     if (TABS.some(([k]) => k === a)) tab = a;
+    if (a === 'agenda') at.agenda = validDay(b) ? b : at.agenda || previousWednesday;
     if (a === 'progress') at.progress = null; // without a day it shows now
     if (!part && LISTS[a] && find(LISTS[a], b)) at[a] = b;
     panel.hidden = lb.hidden = true;
     render();
     scrollTo(0, y);
+    if (a === 'progress' && b === 'row') document.getElementById('progress-' + c)?.scrollIntoView();
     if (part) open(part);
   };
   const act = (e) => {
@@ -318,6 +365,13 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
     } else close();
   };
   $('nav').innerHTML = TABS.map(([k, n]) => `<a href="#${k}">${n}</a>`).join('');
+  main.addEventListener('change', (e) => {
+    if (!e.target.matches('.agenda input') || !e.target.reportValidity()) return;
+    at.agenda = e.target.value;
+    history.replaceState(null, '', here());
+    $('#updates').innerHTML = agendaRows(at.agenda);
+  });
+
   document.addEventListener('click', act);
   lb.addEventListener('click', (e) => { lb.hidden = true; e.stopPropagation(); });
   document.addEventListener('keydown', (e) => {
