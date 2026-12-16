@@ -6,7 +6,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sum = (c) => c.pass + c.fail + c.skip + c.none;
   const find = (list, id) => list.find((x) => x.id === id);
-  const date = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${'January February March April May June July August September October November December'.split(' ')[m - 1]} ${y}`; };
+  const date = (iso) => iso.split('-').reverse().join('/');
   const keptBy = (x) => `Kept by ${x.owners.map((o) => `@${esc(o.handle)}, ${esc(o.role)}`).join(' and ')}`;
 
   // ---------------------------------------------------------------- tests
@@ -252,7 +252,11 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
     if (!D.agenda) return '<h1>Meeting agenda</h1><p class="lead">This build has no map history.</p>';
     return `<div class="agenda"><h1>Meeting agenda</h1>
       <p class="lead">Map updates by owner, including the day you pick. Each item shows its latest version.</p>
-      <label>Last meeting <input type="date" required max="${D.built}" value="${at.agenda}"></label>
+      <div class="meeting"><label for="meeting-day">Last meeting</label>
+        <div class="date-field"><input id="meeting-day" type="text" required maxlength="10" placeholder="DD/MM/YYYY" value="${date(at.agenda)}">
+          <button type="button" aria-label="Choose meeting date"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/></svg></button>
+          <input type="date" aria-label="Meeting calendar" tabindex="-1" max="${D.built}" value="${at.agenda}">
+        </div></div>
       <p class="hint">Through ${date(D.built)}</p>
       <div id="updates" aria-live="polite">${agendaRows(at.agenda)}</div></div>`;
   };
@@ -261,6 +265,7 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
     overview: () => `<h1>${T.pass} of ${T.tests} scenarios pass, and ${T.fail || 'none'} fail</h1><p class="lead">Each person keeps their data in their own vault. Apps, studies and hospitals ask before they read it.</p>
 <div class="big">${bar(T)}<div class="key">${[['pass', 'pass'], ['skip', 'skipped in the last run'], ['none', 'have no test yet'], ['fail', 'fail']].map(([k, n]) => `<div><i class="k-${k}"></i><b>${T[k]}</b><span>${n}</span></div>`).join('')}</div></div>
 <section class="sec"><h2>What people can do with it</h2><div class="row7">${D.stories.map((s) => { const x = s.steps[s.cover]; return `<a href="#stories/${s.id}">${x.shot ? thumb(x) : '<span class="crop nopic">Two systems talk, no screen</span>'}<b>${esc(s.title)}</b><small>${tested(s)}</small></a>`; }).join('')}</div></section>
+<section class="sec"><h2>Beyond the plan</h2><dl class="defs">${D.progress.filter((g) => !g.section).map((g) => `<dt><a class="plink" href="#progress/row/${esc(g.id)}">${esc(g.title)}</a></dt><dd>${esc(g.line)}</dd>`).join('')}</dl></section>
 <p class="hint end">Test results of ${date(D.run)}. Page built on ${date(D.built)}.</p>`,
     progress: () => {
       const old = find(D.saved, at.progress), list = (old || D).progress;
@@ -365,11 +370,32 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
     } else close();
   };
   $('nav').innerHTML = TABS.map(([k, n]) => `<a href="#${k}">${n}</a>`).join('');
+  main.addEventListener('click', (e) => {
+    if (!e.target.closest('.date-field button')) return;
+    const picker = $('.date-field [type=date]');
+    if (picker.showPicker) picker.showPicker();
+    else picker.click();
+  });
+  main.addEventListener('input', (e) => {
+    if (e.target.id === 'meeting-day') e.target.setCustomValidity('');
+  });
   main.addEventListener('change', (e) => {
-    if (!e.target.matches('.agenda input') || !e.target.reportValidity()) return;
-    at.agenda = e.target.value;
+    if (!e.target.matches('.date-field input')) return;
+    const typed = $('#meeting-day'), picker = $('.date-field [type=date]');
+    const day = e.target === picker ? picker.value : typed.value.split('/').reverse().join('-');
+    if (!validDay(day) || day.startsWith('0000') || (e.target === typed && typed.value !== date(day))) {
+      typed.setCustomValidity(`Use DD/MM/YYYY up to ${date(D.built)}.`);
+      typed.reportValidity();
+      return;
+    }
+    typed.setCustomValidity('');
+    typed.value = date(day);
+    at.agenda = picker.value = day;
     history.replaceState(null, '', here());
-    $('#updates').innerHTML = agendaRows(at.agenda);
+    $('#updates').innerHTML = agendaRows(day);
+  });
+  main.addEventListener('keydown', (e) => {
+    if (e.target.id === 'meeting-day' && e.key === 'Enter') e.target.blur();
   });
 
   document.addEventListener('click', act);
