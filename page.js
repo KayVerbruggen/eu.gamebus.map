@@ -226,7 +226,9 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
       .filter(([key]) => changed(key) && item[key])
       .map(([key, label]) => `<p><b>${label}</b> ${esc(item[key])}</p>`);
     if (lines.length) details.push(`<p><b>Updated</b> ${lines.join(', ')}</p>`);
-    for (const g of goals) details.push(`<p><b>${STATE[g.state]}</b> ${esc(g.name)}</p>`);
+    for (const g of goals.sort((a, b) => fields['goal/' + b.id].localeCompare(fields['goal/' + a.id]))) {
+      details.push(`<p><small>${date(fields['goal/' + g.id])}</small> <b>${STATE[g.state]}</b> ${esc(g.name)}</p>`);
+    }
     return details.join('') || `<p>${esc(item.what || item.headline || item.line)}</p>`;
   };
   const agendaPictures = (item, fields, since, shown) => {
@@ -266,8 +268,8 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
       const href = kind === 'progress' ? '#progress/row/' + id : '#' + tab + '/' + id;
       const pictures = agendaPictures(item, fields, since, group.shown);
       const row = `<li class="update"><div><a class="plink" href="${esc(href)}">${esc(item.name || item.title)}</a><small>${kinds[kind]}</small></div>
-        <small>${added >= since ? 'Added ' + date(added) : 'Updated ' + date(updated)}</small>
-        <div class="summary"><div>${agendaDetails(item, added >= since ? {} : fields, since)}</div>${pictures}</div></li>`;
+        <small>${added === updated ? 'Added ' : 'Updated '}${date(updated)}</small>
+        <div class="summary"><div>${agendaDetails(item, added >= since && added === updated ? {} : fields, since)}</div>${pictures}</div></li>`;
       group.rows.push({ updated, row });
     }
     const newest = (a, b) => b.updated.localeCompare(a.updated);
@@ -279,7 +281,7 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
   const agenda = () => {
     if (!D.agenda) return '<h1>Meeting agenda</h1><p class="lead">This build has no map history.</p>';
     return `<div class="agenda"><h1>Meeting agenda</h1>
-      <p class="lead">Map updates by owner, including the day you pick. Each item shows its latest version.</p>
+      <p class="lead">Work by owner since the day you pick, including that day. Dates come from the original commits or recorded work dates. Each link opens the latest version.</p>
       <div class="meeting"><label for="meeting-day">Last meeting</label>
         <div class="date-field"><input id="meeting-day" type="text" required maxlength="10" placeholder="DD/MM/YYYY" value="${date(at.agenda)}">
           <button type="button" aria-label="Choose meeting date"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18"/></svg></button>
