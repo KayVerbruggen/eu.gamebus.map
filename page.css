@@ -197,3 +197,6 @@ td .bar{height:14px}tr:hover td{background:var(--soft)}tbody tr{cursor:pointer}
 .agenda a{margin-right:10px;font-size:18px}
 @media(max-width:600px){.agenda .update{grid-template-columns:1fr}}
 .pg section{scroll-margin-top:130px}
+/* Below the sticky header, which has two lines on a narrow page. */
+.triage{--top:81px}.todo{display:grid;gap:8px;margin-top:16px}.oc p .plink{color:var(--ink)}
+@media(max-width:999.98px){.triage{--top:73px}}@media(max-width:900px){.triage{--top:112px}}

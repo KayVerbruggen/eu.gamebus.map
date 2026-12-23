@@ -7,6 +7,8 @@
   const sum = (c) => c.pass + c.fail + c.skip + c.none;
   const find = (list, id) => list.find((x) => x.id === id);
   const date = (iso) => iso.split('-').reverse().join('/');
+  const C = D.choices, choice = (id) => `<a class="plink" href="#decisions/${id}">${esc(C.items[id].ask)}</a>`;
+  const toDecide = (test) => Object.keys(C.items).filter((id) => test(C.items[id])).map(choice);
   const keptBy = (x) => `Kept by ${x.owners.map((o) => `@${esc(o.handle)}, ${esc(o.role)}`).join(' and ')}`;
 
   // ---------------------------------------------------------------- tests
@@ -173,6 +175,7 @@ ${b.rows.map((r) => `<details class="${r.line_above ? 'brk' : ''}"><summary clas
     const n = o.tests.length, reqs = o.requirements;
     const more = [`<p><b>Done when</b>${esc(o.done_when)}</p>`, o.reopened && `<p><b>Open again because</b>${esc(o.reopened)}</p>`, o.left && `<p><b>Left to do</b>${esc(o.left)}</p>`,
       reqs.length ? `<p><b>Requirements</b></p><dl class="rq">${reqs.map((r) => `<dt>${esc(r.id)}</dt><dd><b>${esc(r.name)}</b>${esc(r.text)} <small>${r.met ? 'Met' : r.agreed ? 'Not met yet' : 'Waits for an agreed value'}</small></dd>`).join('')}</dl>` : o.state === 'done' && '<p><b>Requirements</b>None written yet</p>', n && `<p><b>Tests</b></p><ul class="ts">${o.tests.map((x) => `<li>${mark(x.kind)}<span>${esc(x.name)} <small>${TESTED[x.kind]}</small></span></li>`).join('')}</ul>`, o.note && `<p>${esc(o.note)}</p>`,
+      ...toDecide((d) => d.goals.includes(o.id)).map((x) => `<p><b>Still to decide</b>${x}</p>`),
       o.links.length && `<p class="ls">${o.links.map(([to, name]) => `<a class="plink" href="${esc(to)}"${to[0] === '#' ? '' : ' target="_blank" rel="noopener"'}>${esc(name)}</a>`).join('')}</p>`].filter(Boolean).join('');
     const proof = { tests: `${n} test${n > 1 ? 's' : ''} pass${n > 1 ? '' : 'es'}`, measured: 'Measured', document: 'In a document', own: 'Tests of its own' }[o.proof];
     const tags = [o.reopened && '<em class="bad">Was done, and is open again</em>', proof && `<em>${proof}${reqs.length ? `, ${reqs.length} requirement${reqs.length > 1 ? 's' : ''}` : ''}</em>`, o.by && `<em>Aim: ${esc(o.by)}</em>`, o.needs && `<em class="wait">Needs ${esc(o.needs)}</em>`].filter(Boolean).join('');
@@ -205,7 +208,7 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
 
   // ---------------------------------------------------------------- tabs
 
-  const TABS = [['overview', 'Overview'], ['agenda', 'Agenda'], ['progress', 'Progress'], ['stories', 'User stories'], ['arch', 'Architecture'], ['tests', 'Tests'], ['speed', 'Speed'], ['about', 'Glossary and risks']];
+  const TABS = [['overview', 'Overview'], ['agenda', 'Agenda'], ['decisions', 'Decisions'], ['progress', 'Progress'], ['stories', 'User stories'], ['arch', 'Architecture'], ['tests', 'Tests'], ['speed', 'Speed'], ['about', 'Glossary and risks']];
   const LISTS = { progress: D.saved, stories: D.stories, arch: D.diagrams, speed: D.speed };
   let tab = 'overview';
   const at = { stories: D.stories[0].id, arch: D.diagrams[0].id, speed: D.speed[0].id };
@@ -290,8 +293,24 @@ ${Object.entries(STATE).map(([k, n]) => { const has = g.goals.filter((o) => o.st
       <p class="hint">Through ${date(D.built)}</p>
       <div id="updates" aria-live="polite">${agendaRows(at.agenda)}</div></div>`;
   };
+  // The open choices that name this diagram. A choice about one part shows in the panel of that part.
+  const openHere = (d) => {
+    const found = toDecide((c) => c.about.includes(`arch/${d.id}`));
+    return found.length ? `<section class="sec"><h2>Still to decide here</h2><ul class="todo">${found.map((x) => `<li>${x}</li>`).join('')}</ul></section>` : '';
+  };
+  const decisions = () => {
+    const L = C.lists, n = Object.keys(C.items).length;
+    const block = (ids, title, text, numbered = '') => ids.length ? `<section class="sec"><h2>${title}</h2>${text ? `<p class="lead">${text}</p>` : ''}<div data-cards="${ids.join(' ')}"${numbered}></div></section>` : '';
+    const rows = (list, text) => `<dl class="defs">${list.map((x) => `<dt>${text(x)[0]}</dt><dd>${text(x)[1]}</dd>`).join('')}</dl>`;
+    return `<div class="triage"><aside id="bar"></aside><div><h1>${n} decision${n === 1 ? '' : 's'} still to make</h1>
+<p class="lead">What the team has to choose, the options, and what waits for each choice. In the weekly session one person clicks the choices and copies the result. A click here changes nothing for others.</p><div data-here></div>
+${block(L.now, 'For the next session', 'The choice that holds up most comes first.', ' data-numbered')}${block(L.later, 'After that')}${block(L.unready, 'Not ready to decide', 'First somebody has to fill the gap in red.')}${block(L.few, 'Settled without the session', 'The people it touches decide.')}${block(L.outside, 'Needs somebody outside the team')}
+${C.parked.length ? `<section class="sec"><h2>Parked</h2>${rows(C.parked, (x) => [date(x.until), esc(x.ask)])}</section>` : ''}${C.made.length ? `<section class="sec"><h2>Decided</h2>${rows(C.made, (x) => [date(x.date), `<b>${esc(x.ask)}</b> ${esc(x.answer)}`])}</section>` : ''}
+<section class="sec" id="result"><h2>Result</h2><div data-result></div></section>${C.kept ? `<p class="hint end">${C.kept} more choice${C.kept === 1 ? ' is' : 's are'} about how the team works, and ${C.kept === 1 ? 'is' : 'are'} not on this page.</p>` : ''}</div></div>`;
+  };
   const VIEW = {
     agenda,
+    decisions,
     overview: () => `<h1>${T.pass} of ${T.tests} scenarios pass, and ${T.fail || 'none'} fail</h1><p class="lead">Each person keeps their data in their own vault. Apps, studies and hospitals ask before they read it.</p>
 <div class="big">${bar(T)}<div class="key">${[['pass', 'pass'], ['skip', 'skipped in the last run'], ['none', 'have no test yet'], ['fail', 'fail']].map(([k, n]) => `<div><i class="k-${k}"></i><b>${T[k]}</b><span>${n}</span></div>`).join('')}</div></div>
 <section class="sec"><h2>What people can do with it</h2><div class="row7">${D.stories.map((s) => { const x = s.steps[s.cover]; return `<a href="#stories/${s.id}">${x.shot ? thumb(x) : '<span class="crop nopic">Two systems talk, no screen</span>'}<b>${esc(s.title)}</b><small>${tested(s)}</small></a>`; }).join('')}</div></section>
@@ -310,7 +329,7 @@ ${old ? since(old.progress) : ''}${board(plan)}${extra.length ? `<section class=
       const s = find(D.stories, at.stories), next = D.stories[(D.stories.indexOf(s) + 1) % D.stories.length];
       return `${choose('pills', 'stories')}<div class="hd"><div><h1>${esc(s.title)}</h1><p class="lead">${esc(s.line)}</p></div><div class="proof">${proof(s)}</div></div>${process(s)}<p class="next"><span class="hint">${keptBy(s)}</span><a class="plink" href="#stories/${next.id}">Next: ${esc(next.title)}</a></p>`;
     },
-    arch: () => { const d = shown(), sides = d.later ? `<div class="seg when" role="group" aria-label="Which design"><a href="#arch/${d.id}" aria-current="${!later}">Today</a><a href="#arch/${d.id}/later" aria-current="${later}">${esc(D.later)}</a></div>` : ''; return `<h1>${esc(d.title)}</h1><p class="lead">${esc(d.line)}</p><div class="how">${choose('seg', 'arch')}${sides}</div>${legend(d)}<div class="dia"></div><p class="hint">Click a part to see what it does, its screens and its tests. ${keptBy(d)}.</p>`; },
+    arch: () => { const d = shown(), sides = d.later ? `<div class="seg when" role="group" aria-label="Which design"><a href="#arch/${d.id}" aria-current="${!later}">Today</a><a href="#arch/${d.id}/later" aria-current="${later}">${esc(D.later)}</a></div>` : ''; return `<h1>${esc(d.title)}</h1><p class="lead">${esc(d.line)}</p><div class="how">${choose('seg', 'arch')}${sides}</div>${legend(d)}<div class="dia"></div><p class="hint">Click a part to see what it does, its screens and its tests. ${keptBy(d)}.</p>${openHere(d)}`; },
     tests: () => {
       const all = Object.values(P), ps = all.filter((p) => sum(p.counts)).sort((a, b) => sum(b.counts) - sum(a.counts)), own = all.filter((p) => !sum(p.counts) && p.tests), max = sum(ps[0].counts);
       return `<h1>Tests per part</h1><p class="lead">A scenario is one sentence about what a person can do. Its test runs it against the demo.</p>
@@ -328,6 +347,9 @@ ${r.blocks.map((b, i) => `<section class="${b.fold ? 'cost' : 'sec'}">${BLOCK[b.
 
   // ---------------------------------------------------------------- the panel of one part
 
+  // What the cards need, with the places on the map each choice is about.
+  const onMap = (a) => { const [tab, id] = a.split('/'); return [`#${a}`, tab === 'part' ? P[id].name : find(D.diagrams, id).title]; };
+  const triageData = { ...C, items: Object.fromEntries(Object.entries(C.items).map(([id, c]) => [id, { ...c, facts: [...c.facts, ['On the map', c.about.map(onMap)]] }])) };
   const main = $('main'), panel = $('.panel'), lb = $('#lb');
   const link = (id) => `<button type="button" class="plink" data-part="${id}">${esc(P[id].name)}</button>`;
   const list = (title, items) => items.length ? `<h3>${title}</h3><div class="ls">${items.join('')}</div>` : '';
@@ -342,7 +364,7 @@ ${r.blocks.map((b, i) => `<section class="${b.fold ? 'cost' : 'sec'}">${BLOCK[b.
     const p = P[id], n = sum(p.counts);
     panel.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${esc(p.name)}</h2><p class="what">${esc(p.what)}</p><p class="hint">${keptBy(p)}</p>
 <div class="t">${n ? `${bar(p.counts)}${p.counts.pass} of ${n} scenarios pass` : 'Own tests only, no scenarios'}</div>${p.shots.length ? `<div class="pics">${p.shots.map((f) => img(f, p.name)).join('')}</div>` : ''}
-${list('Seen in these user stories', D.stories.filter((s) => s.steps.some((x) => x.does[id])).map((s) => `<a class="plink" href="#stories/${s.id}">${esc(s.title)}</a>`))}${list('Uses', p.uses.map((u) => link(u.part)))}${list('Used by', usedBy(id).map(link))}
+${list('Still to decide', toDecide((c) => c.about.includes(`part/${id}`)))}${list('Seen in these user stories', D.stories.filter((s) => s.steps.some((x) => x.does[id])).map((s) => `<a class="plink" href="#stories/${s.id}">${esc(s.title)}</a>`))}${list('Uses', p.uses.map((u) => link(u.part)))}${list('Used by', usedBy(id).map(link))}
 ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)}</details>` : ''}<details class="fold"><summary>For developers</summary>${dev(p)}</details>`;
     panel.hidden = false;
     panel.scrollTop = 0;
@@ -356,10 +378,11 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
     main.innerHTML = VIEW[tab]();
     document.querySelectorAll('nav a').forEach((a) => a.setAttribute('aria-current', a.hash === `#${tab}` ? 'page' : 'false'));
     if (tab === 'arch') draw(shown());
+    if (tab === 'decisions') triage($('.triage'), triageData);
     // On a phone these rows scroll sideways, so bring what is on into view.
     for (const on of [$('nav a[aria-current=page]'), main.querySelector(':is(.pills,.seg) a[aria-current=true]')]) if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16;
   };
-  // #stories/ask, #arch/vault, #arch/vault/later, #speed/vault-speed and #part/gamebus all work as links.
+  // #stories/ask, #arch/vault, #arch/vault/later, #speed/vault-speed, #decisions/licences and #part/gamebus all work as links.
   const route = () => {
     let [a, b, c] = location.hash.slice(1).split('/');
     const y = tab === 'arch' && a === 'arch' && b === at.arch ? scrollY : 0; // the switch leaves the page where it is
@@ -373,6 +396,7 @@ ${n ? `<details class="fold"><summary>All ${n} scenarios</summary>${scenarios(p)
     panel.hidden = lb.hidden = true;
     render();
     scrollTo(0, y);
+    if (a === 'decisions' && C.items[b]) document.getElementById(b).scrollIntoView();
     if (a === 'progress' && b === 'row') document.getElementById('progress-' + c)?.scrollIntoView();
     if (part) open(part);
   };
